@@ -126,6 +126,7 @@ button { cursor: pointer; border: none; background: none; }
   font-size: 20px; font-weight: 700;
 }
 .fab:active { background: var(--panel-3); }
+.fab.active { background: rgba(255, 214, 10, .16); color: var(--accent); border-color: rgba(255, 214, 10, .45); }
 
 #gpsChip { position: absolute; z-index: 860; right: 18px; top: 18px; }
 #trfChip { position: absolute; z-index: 860; right: 18px; top: 70px; }

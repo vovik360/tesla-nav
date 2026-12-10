@@ -69,6 +69,7 @@
     applyNight();
     applySpeedo();
     applyView3d();
+    el.btnNorth.classList.toggle('active', settings.headingUp !== false);
 
     bindUI();
     G.on(onGeo);
@@ -809,6 +810,7 @@
     el.setNight.checked = !!settings.night;
     el.setSpeedo.checked = settings.speedo !== false;
     el.setHeading.checked = settings.headingUp !== false;
+    el.btnNorth.classList.toggle('active', settings.headingUp !== false);
     el.setPitch.checked = !!settings.pitch3d;
     el.setDemo.checked = !!settings.demo;
     el.setDebug.checked = !!settings.debug;
@@ -868,9 +870,12 @@
       if (p) M.map.setView([p.lat, p.lon], A.state === 'nav' ? 16 : 16, { animate: true });
     });
     el.btnNorth.addEventListener('click', function () {
-      M.setFollow(!M.followMode);
-      el.btnRecenter.classList.toggle('off', !M.followMode);
-      toast(M.followMode ? 'Карта следит за машиной' : 'Карта свободна');
+      settings.headingUp = settings.headingUp === false;
+      saveSettings();
+      el.setHeading.checked = settings.headingUp;
+      if (!settings.headingUp) M.setBearing(0);
+      el.btnNorth.classList.toggle('active', settings.headingUp);
+      toast(settings.headingUp ? 'Карта по курсу' : 'Север вверху');
     });
 
     el.btnSettings.addEventListener('click', openSettings);
