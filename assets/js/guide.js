@@ -175,7 +175,10 @@
       if (!this.arrived && (remain < 25 || (this.dest && remain < 300 && U.dist(pos, this.dest) < 30))) {
         this.arrived = true;
         this.active = false;
-        V.say({ bank: ['arrive'], text: 'Вы прибыли в пункт назначения' });
+        V.chime('arrive');
+        setTimeout(function () {
+          V.say({ bank: ['arrive'], text: 'Вы прибыли в пункт назначения' });
+        }, 220);
         if (this.onArrive) this.onArrive();
         return {
           progress: this.progress, total: route.total, remain: 0, remainTime: 0,
@@ -268,10 +271,13 @@
       if (d <= 28 && !this.announced.now) {
         this.announced.now = 1;
         this.lastSpeakAt = now;
-        V.say({
-          bank: ['now', move.info.bank],
-          text: 'Сейчас ' + move.info.text.toLowerCase()
-        });
+        V.chime('turn');
+        setTimeout(function () {
+          V.say({
+            bank: ['now', move.info.bank],
+            text: 'Сейчас ' + move.info.text.toLowerCase()
+          });
+        }, 190);
       }
     }
   };

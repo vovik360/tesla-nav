@@ -436,6 +436,7 @@
       GD.start(routes[0], A.dest);
       GD.onArrive = onArrive;
       GD.onOffRoute = onOffRoute;
+      V.say({ bank: ['rerouted'], text: 'Маршрут перестроен' });
       setTimeout(function () { A.rerouting = false; }, 4000);
     }).catch(function () {
       A.rerouting = false;

@@ -1,252 +1,257 @@
 [
-    {
-        "key":  "d_50",
-        "file":  "phrases/d_50.wav",
-        "text":  "через 50 метров"
-    },
-    {
-        "key":  "d_100",
-        "file":  "phrases/d_100.wav",
-        "text":  "через 100 метров"
-    },
-    {
-        "key":  "d_150",
-        "file":  "phrases/d_150.wav",
-        "text":  "через 150 метров"
-    },
-    {
-        "key":  "d_200",
-        "file":  "phrases/d_200.wav",
-        "text":  "через 200 метров"
-    },
-    {
-        "key":  "d_250",
-        "file":  "phrases/d_250.wav",
-        "text":  "через 250 метров"
-    },
-    {
-        "key":  "d_300",
-        "file":  "phrases/d_300.wav",
-        "text":  "через 300 метров"
-    },
-    {
-        "key":  "d_350",
-        "file":  "phrases/d_350.wav",
-        "text":  "через 350 метров"
-    },
-    {
-        "key":  "d_400",
-        "file":  "phrases/d_400.wav",
-        "text":  "через 400 метров"
-    },
-    {
-        "key":  "d_450",
-        "file":  "phrases/d_450.wav",
-        "text":  "через 450 метров"
-    },
-    {
-        "key":  "d_500",
-        "file":  "phrases/d_500.wav",
-        "text":  "через 500 метров"
-    },
-    {
-        "key":  "d_600",
-        "file":  "phrases/d_600.wav",
-        "text":  "через 600 метров"
-    },
-    {
-        "key":  "d_700",
-        "file":  "phrases/d_700.wav",
-        "text":  "через 700 метров"
-    },
-    {
-        "key":  "d_800",
-        "file":  "phrases/d_800.wav",
-        "text":  "через 800 метров"
-    },
-    {
-        "key":  "d_900",
-        "file":  "phrases/d_900.wav",
-        "text":  "через 900 метров"
-    },
-    {
-        "key":  "km_1",
-        "file":  "phrases/km_1.wav",
-        "text":  "через один километр"
-    },
-    {
-        "key":  "km_1_5",
-        "file":  "phrases/km_1_5.wav",
-        "text":  "через полтора километра"
-    },
-    {
-        "key":  "km_2",
-        "file":  "phrases/km_2.wav",
-        "text":  "через два километра"
-    },
-    {
-        "key":  "km_3",
-        "file":  "phrases/km_3.wav",
-        "text":  "через три километра"
-    },
-    {
-        "key":  "km_5",
-        "file":  "phrases/km_5.wav",
-        "text":  "через пять километров"
-    },
-    {
-        "key":  "m_straight",
-        "file":  "phrases/m_straight.wav",
-        "text":  "продолжайте движение прямо"
-    },
-    {
-        "key":  "m_left",
-        "file":  "phrases/m_left.wav",
-        "text":  "поверните налево"
-    },
-    {
-        "key":  "m_right",
-        "file":  "phrases/m_right.wav",
-        "text":  "поверните направо"
-    },
-    {
-        "key":  "m_slight_left",
-        "file":  "phrases/m_slight_left.wav",
-        "text":  "плавно поверните налево"
-    },
-    {
-        "key":  "m_slight_right",
-        "file":  "phrases/m_slight_right.wav",
-        "text":  "плавно поверните направо"
-    },
-    {
-        "key":  "m_sharp_left",
-        "file":  "phrases/m_sharp_left.wav",
-        "text":  "резко поверните налево"
-    },
-    {
-        "key":  "m_sharp_right",
-        "file":  "phrases/m_sharp_right.wav",
-        "text":  "резко поверните направо"
-    },
-    {
-        "key":  "m_uturn",
-        "file":  "phrases/m_uturn.wav",
-        "text":  "развернитесь"
-    },
-    {
-        "key":  "m_keep_left",
-        "file":  "phrases/m_keep_left.wav",
-        "text":  "держитесь левее"
-    },
-    {
-        "key":  "m_keep_right",
-        "file":  "phrases/m_keep_right.wav",
-        "text":  "держитесь правее"
-    },
-    {
-        "key":  "m_ramp_left",
-        "file":  "phrases/m_ramp_left.wav",
-        "text":  "сверните налево на съезд"
-    },
-    {
-        "key":  "m_ramp_right",
-        "file":  "phrases/m_ramp_right.wav",
-        "text":  "сверните направо на съезд"
-    },
-    {
-        "key":  "m_merge",
-        "file":  "phrases/m_merge.wav",
-        "text":  "продолжайте движение по главной дороге"
-    },
-    {
-        "key":  "m_exit_left",
-        "file":  "phrases/m_exit_left.wav",
-        "text":  "сверните налево"
-    },
-    {
-        "key":  "m_exit_right",
-        "file":  "phrases/m_exit_right.wav",
-        "text":  "сверните направо"
-    },
-    {
-        "key":  "r_1",
-        "file":  "phrases/r_1.wav",
-        "text":  "на круговом движении сверните на первый выезд"
-    },
-    {
-        "key":  "r_2",
-        "file":  "phrases/r_2.wav",
-        "text":  "на круговом движении сверните на второй выезд"
-    },
-    {
-        "key":  "r_3",
-        "file":  "phrases/r_3.wav",
-        "text":  "на круговом движении сверните на третий выезд"
-    },
-    {
-        "key":  "r_4",
-        "file":  "phrases/r_4.wav",
-        "text":  "на круговом движении сверните на четвёртый выезд"
-    },
-    {
-        "key":  "now",
-        "file":  "phrases/now.wav",
-        "text":  "сейчас"
-    },
-    {
-        "key":  "cam_500",
-        "file":  "phrases/cam_500.wav",
-        "text":  "камера через 500 метров"
-    },
-    {
-        "key":  "cam_300",
-        "file":  "phrases/cam_300.wav",
-        "text":  "камера через 300 метров"
-    },
-    {
-        "key":  "cam_200",
-        "file":  "phrases/cam_200.wav",
-        "text":  "камера через 200 метров"
-    },
-    {
-        "key":  "cam_now",
-        "file":  "phrases/cam_now.wav",
-        "text":  "камера"
-    },
-    {
-        "key":  "arrive",
-        "file":  "phrases/arrive.wav",
-        "text":  "вы прибыли в пункт назначения"
-    },
-    {
-        "key":  "route_built",
-        "file":  "phrases/route_built.wav",
-        "text":  "маршрут построен"
-    },
-    {
-        "key":  "go",
-        "file":  "phrases/go.wav",
-        "text":  "поехали"
-    },
-    {
-        "key":  "off_route",
-        "file":  "phrases/off_route.wav",
-        "text":  "вы отклонились от маршрута"
-    },
-    {
-        "key":  "rerouting",
-        "file":  "phrases/rerouting.wav",
-        "text":  "перестраиваю маршрут"
-    },
-    {
-        "key":  "gps_lost",
-        "file":  "phrases/gps_lost.wav",
-        "text":  "нет сигнала GPS"
-    },
-    {
-        "key":  "gps_ok",
-        "file":  "phrases/gps_ok.wav",
-        "text":  "сигнал GPS получен"
-    }
+ {
+  "key": "d_50",
+  "file": "phrases/d_50.mp3",
+  "text": "через 50 метров"
+ },
+ {
+  "key": "d_100",
+  "file": "phrases/d_100.mp3",
+  "text": "через 100 метров"
+ },
+ {
+  "key": "d_150",
+  "file": "phrases/d_150.mp3",
+  "text": "через 150 метров"
+ },
+ {
+  "key": "d_200",
+  "file": "phrases/d_200.mp3",
+  "text": "через 200 метров"
+ },
+ {
+  "key": "d_250",
+  "file": "phrases/d_250.mp3",
+  "text": "через 250 метров"
+ },
+ {
+  "key": "d_300",
+  "file": "phrases/d_300.mp3",
+  "text": "через 300 метров"
+ },
+ {
+  "key": "d_350",
+  "file": "phrases/d_350.mp3",
+  "text": "через 350 метров"
+ },
+ {
+  "key": "d_400",
+  "file": "phrases/d_400.mp3",
+  "text": "через 400 метров"
+ },
+ {
+  "key": "d_450",
+  "file": "phrases/d_450.mp3",
+  "text": "через 450 метров"
+ },
+ {
+  "key": "d_500",
+  "file": "phrases/d_500.mp3",
+  "text": "через 500 метров"
+ },
+ {
+  "key": "d_600",
+  "file": "phrases/d_600.mp3",
+  "text": "через 600 метров"
+ },
+ {
+  "key": "d_700",
+  "file": "phrases/d_700.mp3",
+  "text": "через 700 метров"
+ },
+ {
+  "key": "d_800",
+  "file": "phrases/d_800.mp3",
+  "text": "через 800 метров"
+ },
+ {
+  "key": "d_900",
+  "file": "phrases/d_900.mp3",
+  "text": "через 900 метров"
+ },
+ {
+  "key": "km_1",
+  "file": "phrases/km_1.mp3",
+  "text": "через один километр"
+ },
+ {
+  "key": "km_1_5",
+  "file": "phrases/km_1_5.mp3",
+  "text": "через полтора километра"
+ },
+ {
+  "key": "km_2",
+  "file": "phrases/km_2.mp3",
+  "text": "через два километра"
+ },
+ {
+  "key": "km_3",
+  "file": "phrases/km_3.mp3",
+  "text": "через три километра"
+ },
+ {
+  "key": "km_5",
+  "file": "phrases/km_5.mp3",
+  "text": "через пять километров"
+ },
+ {
+  "key": "m_straight",
+  "file": "phrases/m_straight.mp3",
+  "text": "продолжайте движение прямо"
+ },
+ {
+  "key": "m_left",
+  "file": "phrases/m_left.mp3",
+  "text": "поверните налево"
+ },
+ {
+  "key": "m_right",
+  "file": "phrases/m_right.mp3",
+  "text": "поверните направо"
+ },
+ {
+  "key": "m_slight_left",
+  "file": "phrases/m_slight_left.mp3",
+  "text": "плавно поверните налево"
+ },
+ {
+  "key": "m_slight_right",
+  "file": "phrases/m_slight_right.mp3",
+  "text": "плавно поверните направо"
+ },
+ {
+  "key": "m_sharp_left",
+  "file": "phrases/m_sharp_left.mp3",
+  "text": "резко поверните налево"
+ },
+ {
+  "key": "m_sharp_right",
+  "file": "phrases/m_sharp_right.mp3",
+  "text": "резко поверните направо"
+ },
+ {
+  "key": "m_uturn",
+  "file": "phrases/m_uturn.mp3",
+  "text": "развернитесь"
+ },
+ {
+  "key": "m_keep_left",
+  "file": "phrases/m_keep_left.mp3",
+  "text": "держитесь левее"
+ },
+ {
+  "key": "m_keep_right",
+  "file": "phrases/m_keep_right.mp3",
+  "text": "держитесь правее"
+ },
+ {
+  "key": "m_ramp_left",
+  "file": "phrases/m_ramp_left.mp3",
+  "text": "сверните налево на съезд"
+ },
+ {
+  "key": "m_ramp_right",
+  "file": "phrases/m_ramp_right.mp3",
+  "text": "сверните направо на съезд"
+ },
+ {
+  "key": "m_merge",
+  "file": "phrases/m_merge.mp3",
+  "text": "продолжайте движение по главной дороге"
+ },
+ {
+  "key": "m_exit_left",
+  "file": "phrases/m_exit_left.mp3",
+  "text": "сверните налево"
+ },
+ {
+  "key": "m_exit_right",
+  "file": "phrases/m_exit_right.mp3",
+  "text": "сверните направо"
+ },
+ {
+  "key": "r_1",
+  "file": "phrases/r_1.mp3",
+  "text": "на круговом движении сверните на первый выезд"
+ },
+ {
+  "key": "r_2",
+  "file": "phrases/r_2.mp3",
+  "text": "на круговом движении сверните на второй выезд"
+ },
+ {
+  "key": "r_3",
+  "file": "phrases/r_3.mp3",
+  "text": "на круговом движении сверните на третий выезд"
+ },
+ {
+  "key": "r_4",
+  "file": "phrases/r_4.mp3",
+  "text": "на круговом движении сверните на четвёртый выезд"
+ },
+ {
+  "key": "now",
+  "file": "phrases/now.mp3",
+  "text": "сейчас"
+ },
+ {
+  "key": "cam_500",
+  "file": "phrases/cam_500.mp3",
+  "text": "камера через 500 метров"
+ },
+ {
+  "key": "cam_300",
+  "file": "phrases/cam_300.mp3",
+  "text": "камера через 300 метров"
+ },
+ {
+  "key": "cam_200",
+  "file": "phrases/cam_200.mp3",
+  "text": "камера через 200 метров"
+ },
+ {
+  "key": "cam_now",
+  "file": "phrases/cam_now.mp3",
+  "text": "камера"
+ },
+ {
+  "key": "arrive",
+  "file": "phrases/arrive.mp3",
+  "text": "вы прибыли в пункт назначения"
+ },
+ {
+  "key": "route_built",
+  "file": "phrases/route_built.mp3",
+  "text": "маршрут построен"
+ },
+ {
+  "key": "go",
+  "file": "phrases/go.mp3",
+  "text": "поехали"
+ },
+ {
+  "key": "off_route",
+  "file": "phrases/off_route.mp3",
+  "text": "вы отклонились от маршрута"
+ },
+ {
+  "key": "rerouting",
+  "file": "phrases/rerouting.mp3",
+  "text": "перестраиваю маршрут"
+ },
+ {
+  "key": "rerouted",
+  "file": "phrases/rerouted.mp3",
+  "text": "маршрут перестроен"
+ },
+ {
+  "key": "gps_lost",
+  "file": "phrases/gps_lost.mp3",
+  "text": "нет сигнала GPS"
+ },
+ {
+  "key": "gps_ok",
+  "file": "phrases/gps_ok.mp3",
+  "text": "сигнал GPS получен"
+ }
 ]

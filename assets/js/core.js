@@ -246,7 +246,7 @@
 
     init: function () {
       var self = this;
-      fetch('assets/phrases/index.json', { cache: 'force-cache' })
+      fetch('assets/phrases/index.json', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (list) {
           list.forEach(function (it) {
@@ -337,7 +337,7 @@
         if (done) return;
         done = true;
         clearTimeout(wd);
-        self._next();
+        setTimeout(function () { self._next(); }, 110);
       };
       var wd = setTimeout(finish, 8000);
       a.onended = finish;
@@ -361,14 +361,13 @@
       try {
         var Ctx = window.AudioContext || window.webkitAudioContext;
         if (Ctx) {
-          var ctx = new Ctx();
-          var b = ctx.createBuffer(1, 1, 22050);
-          var s = ctx.createBufferSource();
+          if (!this.ctx) this.ctx = new Ctx();
+          if (this.ctx.state === 'suspended' && this.ctx.resume) this.ctx.resume();
+          var b = this.ctx.createBuffer(1, 1, 22050);
+          var s = this.ctx.createBufferSource();
           s.buffer = b;
-          s.connect(ctx.destination);
+          s.connect(this.ctx.destination);
           s.start(0);
-          if (ctx.resume) ctx.resume();
-          setTimeout(function () { try { ctx.close(); } catch (e) {} }, 300);
         }
       } catch (e) {}
       if ('speechSynthesis' in window) {
@@ -378,6 +377,35 @@
           window.speechSynthesis.speak(u);
         } catch (e) {}
       }
+    },
+
+    /* Мягкий «дзынь» перед манёвром — как в навигаторе премиальной машины */
+    chime: function (kind) {
+      try {
+        if (!this.ctx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          this.ctx = new Ctx();
+        }
+        var ctx = this.ctx;
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+        var t0 = ctx.currentTime + 0.01;
+        var notes = kind === 'arrive' ? [523.25, 659.25, 783.99] : [987.77, 1318.51];
+        for (var i = 0; i < notes.length; i++) {
+          var t = t0 + i * 0.085;
+          var o = ctx.createOscillator();
+          var g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(notes[i], t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t);
+          o.stop(t + 0.6);
+        }
+      } catch (e) {}
     },
 
     preload: function () {
