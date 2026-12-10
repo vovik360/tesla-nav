@@ -18,41 +18,27 @@ jobs:
 
       - name: Sign via Shortcuty
         run: |
-          python3 - <<'PY'
-          import base64, json, urllib.request, traceback
-
-          try:
-              path = "assets/shortcuts/v-teclu.plist"
-              data = open(path, "rb").read()
-              boundary = "----shortcuty-boundary"
-
-              body = b""
-              body += ("--" + boundary + "\r\n").encode()
-              body += b'Content-Disposition: form-data; name="file"; filename="v-teclu.plist"\r\n'
-              body += b"Content-Type: application/octet-stream\r\n\r\n"
-              body += data + b"\r\n"
-              body += ("--" + boundary + "--\r\n").encode()
-
-              req = urllib.request.Request(
-                  "https://sign.shortcuty.app/api/v1/sign?response=json",
-                  data=body,
-                  headers={
-                      "Content-Type": "multipart/form-data; boundary=" + boundary,
-                      "User-Agent": "curl/8.0",
-                  },
-                  method="POST",
-              )
-              with urllib.request.urlopen(req, timeout=120) as r:
-                  raw = r.read()
-              j = json.loads(raw)
-              out = base64.b64decode(j["file"]["content_base64"])
-              open("assets/shortcuts/v-teclu.shortcut", "wb").write(out)
-              open("assets/shortcuts/sign-error.txt", "w").write("ok: %d bytes\n" % len(out))
-              print("signed:", len(out), "bytes")
-          except Exception:
-              open("assets/shortcuts/sign-error.txt", "w").write(traceback.format_exc())
-              raise
-          PY
+          set +e
+          rm -f assets/shortcuts/sign-error.txt assets/shortcuts/v-teclu.shortcut
+          curl --silent --show-error --fail \
+            --form 'file=@assets/shortcuts/v-teclu.plist;filename=v-teclu.plist' \
+            --output assets/shortcuts/v-teclu.shortcut \
+            'https://sign.shortcuty.app/api/v1/sign' \
+            2> assets/shortcuts/sign-error.txt
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "curl exit $rc" >> assets/shortcuts/sign-error.txt
+            echo "curl exit $rc"
+            exit 1
+          fi
+          magic=$(xxd -p -l 4 assets/shortcuts/v-teclu.shortcut 2>/dev/null || true)
+          if [ "$magic" != "41454131" ]; then
+            echo "bad magic: $magic" >> assets/shortcuts/sign-error.txt
+            echo "bad magic: $magic"
+            exit 1
+          fi
+          echo "ok: $(stat -c%s assets/shortcuts/v-teclu.shortcut) bytes" > assets/shortcuts/sign-error.txt
+          echo "signed ok"
 
       - name: Commit result
         if: always()
