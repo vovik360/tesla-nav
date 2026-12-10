@@ -6,7 +6,8 @@
   function $(id) { return document.getElementById(id); }
   var el = {};
 
-  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false, handshake: true, speedo: true };
+  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false,
+              handshake: true, speedo: true, headingUp: true, pitch3d: true };
   var settings = Object.assign({}, DEF, U.store.get('tn.settings', {}) || {});
 
   var A = {
@@ -67,6 +68,7 @@
     }
     applyNight();
     applySpeedo();
+    applyView3d();
 
     bindUI();
     G.on(onGeo);
@@ -100,7 +102,7 @@
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
      'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText',
      'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew', 'camLimit',
-     'limitSign', 'limitVal', 'setSpeedo'].forEach(function (id) { el[id] = $(id); });
+     'limitSign', 'limitVal', 'setSpeedo', 'setHeading', 'setPitch'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
@@ -111,6 +113,14 @@
 
   function applySpeedo() {
     el.hud.classList.toggle('no-speedo', settings.speedo === false);
+  }
+
+  function applyView3d() {
+    if (A.state !== 'nav') {
+      M.resetNorth();
+      return;
+    }
+    M.setPitch(settings.pitch3d ? 38 : 0);
   }
 
   /* ══════════════════════ GPS ══════════════════════ */
@@ -515,6 +525,7 @@
     if (settings.demo) { GD.progress = 0; GD.hint = 0; A.demoD = 0; }
 
     startMotion();
+    M.setPitch(settings.pitch3d ? 38 : 0);
 
     var p = A.lastPos || (settings.demo ? demoFallbackPos() : null);
     if (settings.demo && GD.route) {
@@ -538,6 +549,7 @@
   function stopNav() {
     note('stopNav');
     stopMotion();
+    M.resetNorth();
     GD.stop();
     A.state = 'idle';
     A.rerouting = false;
@@ -556,6 +568,7 @@
   function onArrive() {
     note('onArrive remain=' + Math.round(GD.route ? GD.route.total - GD.progress : -1));
     stopMotion();
+    M.resetNorth();
     var title = A.dest ? A.dest.title : '';
     A.state = 'idle';
     el.banner.classList.add('hidden');
@@ -728,7 +741,12 @@
       if (p) {
         var h = (p2 && U.dist(p, p2) > 1) ? U.bearing(p, p2) : m.heading;
         m.heading = h;
-        M.setCar(p, h, A.lastPos && A.lastPos.acc);
+        if (settings.headingUp) {
+          M.setBearing(-h);
+          M.setCar(p, 0, A.lastPos && A.lastPos.acc);
+        } else {
+          M.setCar(p, h, A.lastPos && A.lastPos.acc);
+        }
         if (M.followMode) {
           var c = U.pointAt(route.coords, route.cum, Math.min(m.progress + 35, route.total)) || p;
           m.zoom += (m.targetZoom - m.zoom) * 0.15;
@@ -790,6 +808,8 @@
     el.setBase.value = settings.base;
     el.setNight.checked = !!settings.night;
     el.setSpeedo.checked = settings.speedo !== false;
+    el.setHeading.checked = settings.headingUp !== false;
+    el.setPitch.checked = !!settings.pitch3d;
     el.setDemo.checked = !!settings.demo;
     el.setDebug.checked = !!settings.debug;
     el.debugBox.classList.toggle('hidden', !settings.debug);
@@ -873,6 +893,16 @@
     });
     el.setSpeedo.addEventListener('change', function () {
       settings.speedo = this.checked; applySpeedo(); saveSettings();
+    });
+    el.setHeading.addEventListener('change', function () {
+      settings.headingUp = this.checked;
+      saveSettings();
+      if (!this.checked) M.setBearing(0);
+    });
+    el.setPitch.addEventListener('change', function () {
+      settings.pitch3d = this.checked;
+      saveSettings();
+      applyView3d();
     });
     el.setDemo.addEventListener('change', function () { setDemo(this.checked); });
     el.setHandshake.addEventListener('change', function () {

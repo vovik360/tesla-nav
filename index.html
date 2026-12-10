@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/vendor/leaflet.css">
-<link rel="stylesheet" href="assets/app.css?v=17">
+<link rel="stylesheet" href="assets/app.css?v=18">
 </head>
 <body>
 
@@ -160,6 +160,14 @@
       <input id="setSpeedo" type="checkbox" class="sw">
     </label>
 
+    <label class="row"><span>Карта по курсу</span>
+      <input id="setHeading" type="checkbox" class="sw">
+    </label>
+
+    <label class="row"><span>3D-наклон</span>
+      <input id="setPitch" type="checkbox" class="sw">
+    </label>
+
     <div class="row"><span id="lblHome">Дом — не задан</span>
       <button id="setHome" class="btn ghost small" type="button">Выбрать</button>
     </div>
@@ -196,12 +204,13 @@
 <div id="attrib">© 2ГИС · OpenStreetMap</div>
 
 <script src="assets/vendor/leaflet.js"></script>
-<script src="assets/js/core.js?v=17"></script>
-<script src="assets/js/cameras.js?v=17"></script>
-<script src="assets/js/handshake.js?v=17"></script>
-<script src="assets/js/map.js?v=17"></script>
-<script src="assets/js/routing.js?v=17"></script>
-<script src="assets/js/guide.js?v=17"></script>
-<script src="assets/js/app.js?v=17"></script>
+<script src="assets/vendor/leaflet-rotate.js"></script>
+<script src="assets/js/core.js?v=18"></script>
+<script src="assets/js/cameras.js?v=18"></script>
+<script src="assets/js/handshake.js?v=18"></script>
+<script src="assets/js/map.js?v=18"></script>
+<script src="assets/js/routing.js?v=18"></script>
+<script src="assets/js/guide.js?v=18"></script>
+<script src="assets/js/app.js?v=18"></script>
 </body>
 </html>

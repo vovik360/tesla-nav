@@ -1,5 +1,5 @@
 /* Офлайн-кэш оболочки, фраз и тайлов. */
-var VER = 'tn-v17';
+var VER = 'tn-v18';
 var SHELL = [
   './',
   'index.html',
@@ -13,6 +13,7 @@ var SHELL = [
   'assets/js/app.js',
   'send.html',
   'assets/vendor/leaflet.js',
+  'assets/vendor/leaflet-rotate.js',
   'assets/vendor/leaflet.css',
   'assets/icon.svg'
 ];

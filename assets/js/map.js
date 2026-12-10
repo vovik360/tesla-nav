@@ -27,7 +27,14 @@
         zoomDelta: 0.5,
         fadeAnimation: true,
         zoomAnimation: true,
-        inertia: true
+        inertia: true,
+        rotate: true,
+        bearing: 0,
+        pitch: 0,
+        rotateControl: false,
+        touchRotate: false,
+        shiftKeyRotate: false,
+        pitchDrag: false
       }).setView([55.751, 37.618], 14);
 
       this.layers.gis = L.tileLayer(
@@ -181,6 +188,19 @@
 
     setFollow: function (on) {
       this.followMode = !!on;
+    },
+
+    setBearing: function (deg) {
+      if (this.map && this.map.setBearing) this.map.setBearing(deg, { animate: false });
+    },
+
+    setPitch: function (deg) {
+      if (this.map && this.map.setPitch) this.map.setPitch(deg, { animate: false });
+    },
+
+    resetNorth: function () {
+      if (this.map && this.map.setBearing) this.map.setBearing(0, { animate: false });
+      if (this.map && this.map.setPitch) this.map.setPitch(0, { animate: false });
     },
 
     zoomForSpeed: function (speed) {
