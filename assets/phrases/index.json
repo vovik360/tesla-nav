@@ -253,5 +253,10 @@
   "key": "gps_ok",
   "file": "phrases/gps_ok.mp3",
   "text": "сигнал GPS получен"
+ },
+ {
+  "key": "cam_speed",
+  "file": "phrases/cam_speed.mp3",
+  "text": "сбросьте скорость"
  }
 ]

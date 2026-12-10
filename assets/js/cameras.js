@@ -4,6 +4,15 @@
   var TN = window.TN = window.TN || {};
   var U = TN.util;
 
+  function parseLimit(v) {
+    if (!v) return 0;
+    var s = String(v).trim().toLowerCase();
+    var zones = { 'ru:urban': 60, 'ru:rural': 90, 'ru:motorway': 110, 'ru:living_street': 20 };
+    if (zones[s]) return zones[s];
+    var m = s.match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
   var C = TN.cams = {
     list: [],
     grid: {},
@@ -15,12 +24,12 @@
 
     init: function () {
       var self = this;
-      fetch('assets/cameras-msk.json', { cache: 'force-cache' })
+      fetch('assets/cameras-msk.json?v=2', { cache: 'force-cache' })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           self.bundleBox = j.bbox || null;
           (j.pts || []).forEach(function (p) {
-            self.list.push({ lat: p[0], lon: p[1] });
+            self.list.push({ lat: p[0], lon: p[1], limit: p[2] || 0 });
           });
           self._index();
         })
@@ -55,7 +64,7 @@
           for (var i = 0; i < arr.length; i++) {
             var p = this.list[arr[i]];
             var d = U.dist(pos, p);
-            if (d <= r) out.push({ idx: arr[i], lat: p.lat, lon: p.lon, d: d });
+            if (d <= r) out.push({ idx: arr[i], lat: p.lat, lon: p.lon, limit: p.limit || 0, d: d });
           }
         }
       }
@@ -109,7 +118,7 @@
         var c = cand[keys[i]];
         var pr = U.projectOnLine(route.coords, route.cum, c, 0);
         if (pr && pr.off < 45) {
-          out.push({ at: pr.progress, lat: c.lat, lon: c.lon, key: c.idx });
+          out.push({ at: pr.progress, lat: c.lat, lon: c.lon, key: c.idx, limit: c.limit || 0 });
         }
       }
       out.sort(function (a, b) { return a.at - b.at; });
@@ -148,7 +157,9 @@
       return chain.then(function (j) {
         var pts = [];
         (j.elements || []).forEach(function (e) {
-          if (e.type === 'node' && e.lat != null && e.lon != null) pts.push([e.lat, e.lon]);
+          if (e.type === 'node' && e.lat != null && e.lon != null) {
+            pts.push([e.lat, e.lon, parseLimit(e.tags && e.tags.maxspeed)]);
+          }
         });
         self._merge(pts);
         self._fetched[key] = 1;
@@ -172,7 +183,7 @@
 
     _merge: function (pts) {
       for (var i = 0; i < pts.length; i++) {
-        this.list.push({ lat: pts[i][0], lon: pts[i][1] });
+        this.list.push({ lat: pts[i][0], lon: pts[i][1], limit: pts[i][2] || 0 });
       }
       this._index();
     },

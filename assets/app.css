@@ -307,6 +307,17 @@ button { cursor: pointer; border: none; background: none; }
 #camChip svg { flex: 0 0 auto; }
 #camChip b { font-size: 22px; font-weight: 800; color: #fff; }
 #camChip small { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.55); }
+#camChip.over {
+  background: rgba(220, 35, 40, .96);
+  border-color: #ff9a9d;
+  color: #fff;
+  animation: campulse .9s ease-in-out infinite;
+}
+#camChip.over b, #camChip.over small { color: #fff; }
+@keyframes campulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 60, 65, .55); }
+  50% { box-shadow: 0 0 0 12px rgba(255, 60, 65, 0); }
+}
 
 #attrib {
   position: absolute; right: 14px; bottom: 6px; z-index: 400;

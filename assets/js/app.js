@@ -93,7 +93,7 @@
      'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
      'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText',
-     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew'].forEach(function (id) { el[id] = $(id); });
+     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew', 'camLimit'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
@@ -595,8 +595,21 @@
     if (s.cam) {
       el.camChip.classList.remove('hidden');
       el.camDist.textContent = U.fmtDist(s.cam.dist);
+      if (s.cam.limit) {
+        if (s.cam.over != null && s.cam.over >= 19) {
+          el.camLimit.textContent = '· ' + s.cam.limit + ' → +' + s.cam.over;
+          el.camChip.classList.add('over');
+        } else {
+          el.camLimit.textContent = '· ' + s.cam.limit;
+          el.camChip.classList.remove('over');
+        }
+      } else {
+        el.camLimit.textContent = 'камера';
+        el.camChip.classList.remove('over');
+      }
     } else {
       el.camChip.classList.add('hidden');
+      el.camChip.classList.remove('over');
     }
 
     el.etaTime.textContent = U.fmtClock(Date.now() + s.remainTime * 1000);

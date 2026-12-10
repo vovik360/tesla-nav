@@ -246,7 +246,7 @@
 
     init: function () {
       var self = this;
-      fetch('assets/phrases/index.json?v=7', { cache: 'no-store' })
+      fetch('assets/phrases/index.json?v=8', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (list) {
           list.forEach(function (it) {
@@ -390,6 +390,23 @@
         var ctx = this.ctx;
         if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
         var t0 = ctx.currentTime + 0.01;
+        if (kind === 'alarm') {
+          for (var k = 0; k < 3; k++) {
+            var ta = t0 + k * 0.17;
+            var oa = ctx.createOscillator();
+            var ga = ctx.createGain();
+            oa.type = 'sine';
+            oa.frequency.setValueAtTime(1046.5, ta);
+            ga.gain.setValueAtTime(0.0001, ta);
+            ga.gain.exponentialRampToValueAtTime(0.22, ta + 0.008);
+            ga.gain.exponentialRampToValueAtTime(0.0001, ta + 0.13);
+            oa.connect(ga);
+            ga.connect(ctx.destination);
+            oa.start(ta);
+            oa.stop(ta + 0.15);
+          }
+          return;
+        }
         var notes = kind === 'arrive' ? [523.25, 659.25, 783.99] : [987.77, 1318.51];
         for (var i = 0; i < notes.length; i++) {
           var t = t0 + i * 0.085;

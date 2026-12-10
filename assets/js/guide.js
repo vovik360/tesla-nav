@@ -223,7 +223,14 @@
             this.camWarned[cid + '_200'] = 1;
             V.say({ bank: ['cam_200'], text: 'Камера через 200 метров' });
           }
-          camOut = { dist: cam.dist };
+          var lim = cam.cam.limit || 0;
+          var over = (lim && pos.speed) ? Math.round(pos.speed * 3.6 - lim) : null;
+          if (lim && pos.speed && (pos.speed * 3.6) >= lim + 19 && !this.camWarned[cid + '_spd']) {
+            this.camWarned[cid + '_spd'] = 1;
+            V.chime('alarm');
+            V.say({ bank: ['cam_speed'], text: 'Сбросьте скорость' });
+          }
+          camOut = { dist: cam.dist, limit: lim, over: over };
         }
       }
 
