@@ -158,8 +158,7 @@ button { cursor: pointer; border: none; background: none; }
   position: fixed; inset: 0; z-index: 3000;
   display: flex; align-items: center; justify-content: center;
   padding: 26px;
-  background: rgba(5, 8, 12, .74);
-  backdrop-filter: blur(10px);
+  background: rgba(5, 8, 12, .82);
   animation: fade .16s ease;
 }
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
@@ -174,6 +173,7 @@ button { cursor: pointer; border: none; background: none; }
 .card h2 { margin: 0 0 10px; font-size: 28px; }
 .card p { color: var(--muted); line-height: 1.5; margin: 0 0 20px; }
 .card .btn { width: 100%; margin-bottom: 10px; }
+.card .row .btn { width: auto; margin-bottom: 0; }
 .card-icon {
   width: 74px; height: 74px; border-radius: 22px; margin-bottom: 16px;
   display: flex; align-items: center; justify-content: center;
