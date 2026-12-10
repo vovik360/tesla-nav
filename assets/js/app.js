@@ -6,7 +6,7 @@
   function $(id) { return document.getElementById(id); }
   var el = {};
 
-  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false, handshake: true };
+  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false, handshake: true, speedo: true };
   var settings = Object.assign({}, DEF, U.store.get('tn.settings', {}) || {});
 
   var A = {
@@ -61,6 +61,7 @@
       TN.handshake.init();
     }
     applyNight();
+    applySpeedo();
 
     bindUI();
     G.on(onGeo);
@@ -94,13 +95,17 @@
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
      'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText',
      'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew', 'camLimit',
-     'limitSign', 'limitVal'].forEach(function (id) { el[id] = $(id); });
+     'limitSign', 'limitVal', 'setSpeedo'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
 
   function applyNight() {
     document.body.classList.toggle('night', !!settings.night);
+  }
+
+  function applySpeedo() {
+    el.hud.classList.toggle('no-speedo', settings.speedo === false);
   }
 
   /* ══════════════════════ GPS ══════════════════════ */
@@ -703,6 +708,7 @@
     el.setVoiceMode.value = settings.voiceMode;
     el.setBase.value = settings.base;
     el.setNight.checked = !!settings.night;
+    el.setSpeedo.checked = settings.speedo !== false;
     el.setDemo.checked = !!settings.demo;
     el.setDebug.checked = !!settings.debug;
     el.debugBox.classList.toggle('hidden', !settings.debug);
@@ -783,6 +789,9 @@
     });
     el.setNight.addEventListener('change', function () {
       settings.night = this.checked; applyNight(); saveSettings();
+    });
+    el.setSpeedo.addEventListener('change', function () {
+      settings.speedo = this.checked; applySpeedo(); saveSettings();
     });
     el.setDemo.addEventListener('change', function () { setDemo(this.checked); });
     el.setHandshake.addEventListener('change', function () {

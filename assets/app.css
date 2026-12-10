@@ -163,6 +163,7 @@ button { cursor: pointer; border: none; background: none; }
 }
 .speedo b.over { color: #ff6b6b; }
 .hud-eta { flex: 1 1 auto; min-width: 0; }
+#hud.no-speedo .speedo { display: none; }
 .eta-time { font-size: 34px; font-weight: 750; line-height: 1.1; }
 .eta-sub { font-size: 17px; color: var(--muted); margin-top: 3px; }
 #btnStop { flex: 0 0 auto; min-height: 68px; }
