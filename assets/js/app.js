@@ -6,7 +6,7 @@
   function $(id) { return document.getElementById(id); }
   var el = {};
 
-  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false };
+  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false, handshake: true };
   var settings = Object.assign({}, DEF, U.store.get('tn.settings', {}) || {});
 
   var A = {
@@ -23,6 +23,7 @@
     pickFor: null,
     via: [],
     trfScore: null,
+    autoGo: false,
     rerouting: false,
     demoTimer: null,
     demoD: 0,
@@ -54,6 +55,11 @@
     V.mode = settings.voiceMode || 'bank';
     V.init();
     if (TN.cams) TN.cams.init();
+    if (TN.handshake) {
+      TN.handshake.enabled = settings.handshake !== false;
+      TN.handshake.onMessage = onPhoneRoute;
+      TN.handshake.init();
+    }
     applyNight();
 
     bindUI();
@@ -86,7 +92,8 @@
      'gpsGate', 'gpsAsk', 'gpsRetry', 'gpsLater', 'gpsGateText', 'settings', 'setClose', 'setVoice',
      'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
-     'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText'].forEach(function (id) { el[id] = $(id); });
+     'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText',
+     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
@@ -283,6 +290,45 @@
     el.lblWork.textContent = w ? ('Работа: ' + w.title) : 'Работа — не задана';
   }
 
+  function onPhoneRoute(text) {
+    if (!text || A.pickFor) return;
+    A.autoGo = true;
+    var ok = importYandexLink(text);
+    if (!ok) {
+      var c = S._parseCoords(text);
+      if (c) {
+        A.via = [];
+        A.dest = { lat: c.lat, lon: c.lon, title: c.title, sub: 'с телефона' };
+        closeSheet();
+        buildRoute();
+        ok = true;
+      }
+    }
+    if (!ok) {
+      ok = true;
+      S.query(text, A.lastPos).then(function (list) {
+        if (list && list[0]) { A.via = []; chooseDest(list[0]); }
+      });
+    }
+    if (ok) {
+      V.chime('turn');
+      toast('Маршрут с телефона получен', 2500);
+    }
+  }
+
+  function updateHandshakeUi() {
+    if (!TN.handshake || !el.hsCode) return;
+    var h = TN.handshake;
+    el.hsCode.textContent = h.channel || '—';
+    var qr = h.qrUrl();
+    if (el.hsQr.getAttribute('src') !== qr) el.hsQr.src = qr;
+    el.hsStatus.textContent = !h.enabled
+      ? 'Выключено'
+      : (h.connected ? 'Связь с релеем есть — можно отправлять с телефона.'
+                     : 'Подключаюсь к релею…');
+    el.hsBox.classList.toggle('off', !h.enabled);
+  }
+
   function chooseDest(r) {
     if (A.pickFor) { savePlace(A.pickFor, r); closeSheet(); return; }
     A.via = [];
@@ -403,6 +449,11 @@
       el.preview.classList.remove('hidden');
       el.searchbar.classList.add('hidden');
       A.state = 'preview';
+      if (A.autoGo) {
+        A.autoGo = false;
+        var still = !A.lastPos || (A.lastPos.speed || 0) < 3;
+        if (still) setTimeout(function () { if (A.state === 'preview') startNav(); }, 1500);
+      }
       if (GD.moves) { /* noop */ }
     }).catch(function (e) {
       A.state = 'idle';
@@ -616,6 +667,8 @@
 
   /* ══════════════════════ настройки ══════════════════════ */
   function openSettings() {
+    el.setHandshake.checked = settings.handshake !== false;
+    updateHandshakeUi();
     el.setVoice.checked = !!settings.voice;
     el.setVoiceMode.value = settings.voiceMode;
     el.setBase.value = settings.base;
@@ -702,6 +755,21 @@
       settings.night = this.checked; applyNight(); saveSettings();
     });
     el.setDemo.addEventListener('change', function () { setDemo(this.checked); });
+    el.setHandshake.addEventListener('change', function () {
+      settings.handshake = this.checked;
+      saveSettings();
+      if (!TN.handshake) return;
+      TN.handshake.enabled = this.checked;
+      if (this.checked) TN.handshake.connect();
+      else TN.handshake.disconnect();
+      updateHandshakeUi();
+    });
+    el.hsNew.addEventListener('click', function () {
+      if (!TN.handshake) return;
+      TN.handshake.rotate();
+      updateHandshakeUi();
+      toast('Новый код: ' + TN.handshake.channel, 3000);
+    });
     el.setHome.addEventListener('click', function () {
       el.settings.classList.add('hidden');
       openSheet();
@@ -777,6 +845,8 @@
         V.say({ bank: ['gps_lost'], text: 'Нет сигнала GPS' });
       }
     }
+
+    if (!el.settings.classList.contains('hidden')) updateHandshakeUi();
 
     if (settings.debug) {
       var lines = [];

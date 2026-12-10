@@ -5,6 +5,11 @@
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#0b0f14",
+  "share_target": {
+    "action": "./send.html",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
   "theme_color": "#0b0f14",
   "icons": [
     { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }

@@ -1,5 +1,5 @@
 /* Офлайн-кэш оболочки, фраз и тайлов. */
-var VER = 'tn-v9';
+var VER = 'tn-v10';
 var SHELL = [
   './',
   'index.html',
@@ -8,7 +8,10 @@ var SHELL = [
   'assets/js/map.js',
   'assets/js/routing.js',
   'assets/js/guide.js',
+  'assets/js/cameras.js',
+  'assets/js/handshake.js',
   'assets/js/app.js',
+  'send.html',
   'assets/vendor/leaflet.js',
   'assets/vendor/leaflet.css',
   'assets/icon.svg'
