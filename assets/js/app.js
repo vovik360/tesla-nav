@@ -102,7 +102,7 @@
      'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
      'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText',
-     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew', 'camLimit',
+     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsUrl', 'hsStatus', 'hsNew', 'camLimit',
      'limitSign', 'limitVal', 'setSpeedo', 'setHeading', 'setPitch'].forEach(function (id) { el[id] = $(id); });
   }
 
@@ -363,6 +363,7 @@
     el.hsCode.textContent = h.channel || '—';
     var qr = h.qrUrl();
     if (el.hsQr.getAttribute('src') !== qr) el.hsQr.src = qr;
+    if (el.hsUrl) el.hsUrl.textContent = 'Телефон: ' + h.sendUrl();
     el.hsStatus.textContent = !h.enabled
       ? 'Выключено'
       : (h.connected ? 'Связь с релеем есть — можно отправлять с телефона.'

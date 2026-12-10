@@ -228,6 +228,7 @@ button { cursor: pointer; border: none; background: none; }
 .hs-code { font-size: 18px; margin-bottom: 12px; }
 .hs-code b { letter-spacing: 3px; font-size: 22px; }
 #hsQr { display: block; width: 150px; height: 150px; border-radius: 12px; background: #fff; padding: 4px; margin-bottom: 12px; }
+.hs-url { word-break: break-all; margin: 0 0 10px; }
 #hsStatus { margin-bottom: 12px; }
 .hs-box.off { opacity: .45; }
 
