@@ -2,11 +2,11 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Yandex API test</title>
+<title>Yandex API test 2</title>
 <style>
-  html,body{margin:0;height:100%;font:14px/1.4 monospace;background:#111;color:#0f0}
+  html,body{margin:0;height:100%;font:13px/1.4 monospace;background:#111;color:#0f0}
   #map{position:absolute;inset:0}
-  #log{position:absolute;z-index:9999;right:0;top:0;width:520px;max-height:100%;overflow:auto;background:rgba(0,0,0,.85);padding:10px;white-space:pre-wrap}
+  #log{position:absolute;z-index:99999;right:0;top:0;width:520px;max-height:100%;overflow:auto;background:rgba(0,0,0,.88);padding:10px;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -20,43 +20,44 @@
 </script>
 <script src="https://api-maps.yandex.ru/2.1/?apikey=6c74c274-0858-4bc2-ba20-1bff1f5a53b3&lang=ru_RU"></script>
 <script>
+var GEO_KEY = 'a38e1e35-58d3-4440-96b2-65e66bc2df82';
+
+fetch('https://geocode-maps.yandex.ru/1.x/?apikey=' + GEO_KEY + '&format=json&geocode=' +
+      encodeURIComponent('Москва, улица Народного Ополчения, 31'))
+  .then(function (r) { return r.json(); })
+  .then(function (j) {
+    try {
+      var m = j.response.GeoObjectCollection.featureMember;
+      log('HTTP geocode OK: ' + (m.length ? m[0].GeoObject.metaDataProperty.GeocoderMetaData.text : 'none'));
+    } catch (e) { log('HTTP geocode parse FAIL: ' + e.message); }
+  })
+  .catch(function (e) { log('HTTP geocode FAIL: ' + e.message); });
+
 if (typeof ymaps === 'undefined') {
-  log('API LOAD FAILED (ymaps undefined)');
+  log('API LOAD FAILED');
 } else {
   ymaps.ready(function () {
+    var map = new ymaps.Map('map', { center: [55.751, 37.618], zoom: 12, controls: [] });
+    log('map OK');
+    window.map = map;
+
     try {
-      var map = new ymaps.Map('map', { center: [55.751, 37.618], zoom: 12, controls: [] });
-      log('map OK');
-      try { map.controls.add('trafficControl'); log('trafficControl added'); }
-      catch (e) { log('traffic control FAIL: ' + e.message); }
-
-      try {
-        log('traffic provider: ' + (ymaps.traffic && ymaps.traffic.provider ? Object.keys(ymaps.traffic.provider).join(',') : 'none'));
-      } catch (e) { log('traffic provider err: ' + e.message); }
-
-      ymaps.route([[55.751, 37.618], [55.85, 37.48]], { avoidTrafficJams: true }).then(function (route) {
-        try {
-          var paths = route.getPaths();
-          var segs = paths.get(0).getSegments();
-          log('route OK: len=' + Math.round(route.getLength()) + ' time=' + Math.round(route.getTime() / 60) + ' min, segments=' + segs.length);
-          var s0 = segs.get(0);
-          log('seg0: len=' + Math.round(s0.getLength()) +
-              ' action=' + (s0.getAction ? s0.getAction() : '?') +
-              ' street=' + (s0.getStreet ? s0.getStreet() : '?'));
-        } catch (e) { log('route parse FAIL: ' + e.message); }
-      }, function (e) { log('route FAIL: ' + (e && (e.message || e))); });
-
-      ymaps.geocode('Москва, Красная площадь', { results: 1 }).then(function (res) {
-        var o = res.geoObjects.get(0);
-        log('geocode OK: ' + (o ? o.properties.get('text') : 'none'));
-      }, function (e) { log('geocode FAIL: ' + (e && (e.message || e))); });
-
+      var tc = new ymaps.control.TrafficControl({ shown: true });
+      map.controls.add(tc);
+      log('traffic control shown=true');
+      window.tc = tc;
       setTimeout(function () {
-        log('map zooms: ' + map.getZoom());
+        try {
+          var p = tc.getProvider && tc.getProvider('traffic');
+          log('provider: ' + (p ? 'yes' : 'no') + (p ? ' shown=' + p.state.get('trafficShown') : ''));
+        } catch (e) { log('provider err: ' + e.message); }
       }, 4000);
-    } catch (e) {
-      log('INIT FAIL: ' + e.message);
-    }
+    } catch (e) { log('traffic FAIL: ' + e.message); }
+
+    ymaps.geocode('Москва, Красная площадь', { results: 1 }).then(function (res) {
+      var o = res.geoObjects.get(0);
+      log('ymaps geocode OK: ' + (o ? o.properties.get('text') : 'none'));
+    }, function (e) { log('ymaps geocode FAIL: ' + (e && (e.message || e))); });
   });
 }
 </script>
