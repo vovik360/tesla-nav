@@ -49,6 +49,7 @@ button { cursor: pointer; border: none; background: none; }
 .btn.danger { background: rgba(255,90,95,.16); color: #ff8b8f; }
 .btn.big { min-height: 72px; font-size: 22px; width: 100%; border-radius: 20px; }
 .btn.wide { width: 100%; margin: 6px 0 14px; }
+.btn.small { min-height: 46px; padding: 0 18px; font-size: 15px; border-radius: 12px; flex: 0 0 auto; }
 
 .xbtn {
   width: 56px; height: 56px; border-radius: 50%;
@@ -282,6 +283,18 @@ button { cursor: pointer; border: none; background: none; }
   width: 46px; height: 56px; transform: translate(-50%, -100%);
   filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
 }
+
+#camChip {
+  position: absolute; z-index: 880; left: 22px; bottom: 140px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 18px; border-radius: 16px;
+  background: rgba(18, 10, 12, .93); border: 1px solid rgba(255, 90, 95, .55);
+  color: #ff8f93; font-size: 22px; font-weight: 700;
+  box-shadow: var(--shadow);
+}
+#camChip svg { flex: 0 0 auto; }
+#camChip b { font-size: 22px; font-weight: 800; color: #fff; }
+#camChip small { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.55); }
 
 #attrib {
   position: absolute; right: 14px; bottom: 6px; z-index: 400;

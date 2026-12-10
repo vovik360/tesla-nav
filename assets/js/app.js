@@ -19,6 +19,8 @@
     firstFix: true,
     searchSeq: 0,
     recents: U.store.get('tn.recent', []) || [],
+    places: U.store.get('tn.places', {}) || {},
+    pickFor: null,
     rerouting: false,
     demoTimer: null,
     demoD: 0,
@@ -49,6 +51,7 @@
     V.enabled = !!settings.voice;
     V.mode = settings.voiceMode || 'bank';
     V.init();
+    if (TN.cams) TN.cams.init();
     applyNight();
 
     bindUI();
@@ -78,7 +81,8 @@
      'pvDest', 'pvAlts', 'pvClose', 'btnGo', 'arriveCard', 'arriveAddr', 'arriveDone',
      'gpsGate', 'gpsAsk', 'gpsRetry', 'gpsLater', 'gpsGateText', 'settings', 'setClose', 'setVoice',
      'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
-     'debugBox', 'toast', 'attrib', 'verLine', 'map'].forEach(function (id) { el[id] = $(id); });
+     'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
+     'lblHome', 'lblWork', 'setHome', 'setWork'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
@@ -169,7 +173,7 @@
     setTimeout(function () { try { el.searchInput.focus(); } catch (e) {} }, 80);
   }
 
-  function closeSheet() { el.sheet.classList.add('hidden'); }
+  function closeSheet() { el.sheet.classList.add('hidden'); A.pickFor = null; }
 
   function showRecents() {
     if (!A.recents.length) {
@@ -191,6 +195,8 @@
     if (A.recents.length) {
       chips.push({ label: '🕘 Недавние', action: 'recents' });
     }
+    chips.push({ label: '🏠 Дом', action: 'home' });
+    chips.push({ label: '💼 Работа', action: 'work' });
     chips.push({ label: '📍 Центр карты', action: 'center' });
     if (A.lastPos) chips.push({ label: '🚗 Я здесь', action: 'here' });
 
@@ -201,6 +207,8 @@
       b.addEventListener('click', function () {
         var act = b.getAttribute('data-act');
         if (act === 'recents') { if (A.recents.length) showRecents(); }
+        if (act === 'home') { if (A.places.home) chooseDest(A.places.home); else pickPlace('home'); }
+        if (act === 'work') { if (A.places.work) chooseDest(A.places.work); else pickPlace('work'); }
         if (act === 'center') {
           var c = M.map.getCenter();
           chooseDest({ lat: c.lat, lon: c.lng, title: 'Центр карты', sub: '' });
@@ -249,7 +257,29 @@
     });
   }
 
+  function pickPlace(kind) {
+    A.pickFor = kind;
+    el.sheetHint.textContent = 'Выберите адрес для «' + (kind === 'home' ? 'Дом' : 'Работа') + '»';
+    el.sheetHint.classList.remove('hidden');
+    try { el.searchInput.focus(); } catch (e) {}
+  }
+
+  function savePlace(kind, r) {
+    A.places[kind] = { lat: r.lat, lon: r.lon, title: r.title, sub: r.sub || '' };
+    U.store.set('tn.places', A.places);
+    A.pickFor = null;
+    refreshPlaces();
+    toast((kind === 'home' ? 'Дом' : 'Работа') + ': ' + r.title, 3200);
+  }
+
+  function refreshPlaces() {
+    var h = A.places.home, w = A.places.work;
+    el.lblHome.textContent = h ? ('Дом: ' + h.title) : 'Дом — не задан';
+    el.lblWork.textContent = w ? ('Работа: ' + w.title) : 'Работа — не задана';
+  }
+
   function chooseDest(r) {
+    if (A.pickFor) { savePlace(A.pickFor, r); closeSheet(); return; }
     A.dest = { lat: r.lat, lon: r.lon, title: r.title, sub: r.sub || '' };
     addRecent(A.dest);
     closeSheet();
@@ -365,6 +395,7 @@
     A.rerouting = false;
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
+    el.camChip.classList.add('hidden');
     el.searchbar.classList.remove('hidden');
     M.clearRoutes();
     U.store.del('tn.last');
@@ -378,6 +409,7 @@
     A.state = 'idle';
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
+    el.camChip.classList.add('hidden');
     el.searchbar.classList.remove('hidden');
     el.arriveAddr.textContent = title;
     el.arriveCard.classList.remove('hidden');
@@ -418,15 +450,18 @@
     var info = s.next.info;
     el.bnArrow.innerHTML = iconSvg(info);
     el.bnDist.textContent = U.fmtDist(s.next.dist);
-    if (s.next.street) {
-      el.bnStreet.textContent = 'на ' + s.next.street;
-    } else {
-      el.bnStreet.textContent = info.text;
-    }
+    el.bnStreet.textContent = s.next.street || info.text;
     if (s.after) {
       el.bnNext.textContent = 'затем ' + s.after.info.short + (s.after.street ? ' на ' + s.after.street : '');
     } else {
       el.bnNext.textContent = '';
+    }
+
+    if (s.cam) {
+      el.camChip.classList.remove('hidden');
+      el.camDist.textContent = U.fmtDist(s.cam.dist);
+    } else {
+      el.camChip.classList.add('hidden');
     }
 
     el.etaTime.textContent = U.fmtClock(Date.now() + s.remainTime * 1000);
@@ -504,6 +539,7 @@
     el.setDemo.checked = !!settings.demo;
     el.setDebug.checked = !!settings.debug;
     el.debugBox.classList.toggle('hidden', !settings.debug);
+    refreshPlaces();
     el.settings.classList.remove('hidden');
   }
 
@@ -581,6 +617,16 @@
       settings.night = this.checked; applyNight(); saveSettings();
     });
     el.setDemo.addEventListener('change', function () { setDemo(this.checked); });
+    el.setHome.addEventListener('click', function () {
+      el.settings.classList.add('hidden');
+      openSheet();
+      pickPlace('home');
+    });
+    el.setWork.addEventListener('click', function () {
+      el.settings.classList.add('hidden');
+      openSheet();
+      pickPlace('work');
+    });
     el.setDebug.addEventListener('change', function () {
       settings.debug = this.checked;
       el.debugBox.classList.toggle('hidden', !this.checked);

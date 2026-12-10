@@ -1,5 +1,5 @@
 /* Офлайн-кэш оболочки, фраз и тайлов. */
-var VER = 'tn-v5';
+var VER = 'tn-v6';
 var SHELL = [
   './',
   'index.html',

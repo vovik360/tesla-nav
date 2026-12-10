@@ -50,6 +50,12 @@
   <i class="dot"></i><span id="gpsText">поиск GPS…</span>
 </button>
 
+<!-- ─────────── предупреждение о камере ─────────── -->
+<div id="camChip" class="hidden">
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 3 7.5 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.5L15 3H9zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor"/></svg>
+  <b id="camDist">—</b><small>камера</small>
+</div>
+
 <!-- ─────────── нижняя панель навигации ─────────── -->
 <div id="hud" class="hidden">
   <div class="speedo"><b id="speedVal">0</b><small>км/ч</small></div>
@@ -145,6 +151,13 @@
       <input id="setNight" type="checkbox" class="sw">
     </label>
 
+    <div class="row"><span id="lblHome">Дом — не задан</span>
+      <button id="setHome" class="btn ghost small" type="button">Выбрать</button>
+    </div>
+    <div class="row"><span id="lblWork">Работа — не задана</span>
+      <button id="setWork" class="btn ghost small" type="button">Выбрать</button>
+    </div>
+
     <label class="row"><span>Демо-режим (без GPS)</span>
       <input id="setDemo" type="checkbox" class="sw">
     </label>
@@ -164,6 +177,7 @@
 
 <script src="assets/vendor/leaflet.js"></script>
 <script src="assets/js/core.js"></script>
+<script src="assets/js/cameras.js"></script>
 <script src="assets/js/map.js"></script>
 <script src="assets/js/routing.js"></script>
 <script src="assets/js/guide.js"></script>

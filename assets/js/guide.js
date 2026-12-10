@@ -128,6 +128,8 @@
       this.progress = 0;
       this.hint = 0;
       this.lastSpeakAt = 0;
+      this.camWarned = {};
+      if (TN.cams && TN.cams.forRoute) TN.cams.forRoute(route);
 
       var pos = TN.geo.pos;
       if (pos) {
@@ -205,6 +207,23 @@
       var p2 = U.pointAt(route.coords, route.cum, Math.min(this.progress + 16, route.total));
       var heading = (p1 && p2 && U.dist(p1, p2) > 1) ? U.bearing(p1, p2) : pos.heading;
 
+      /* камеры */
+      var camOut = null;
+      if (TN.cams) {
+        var cam = TN.cams.next(this.progress, 800);
+        if (cam) {
+          var cid = cam.cam.key;
+          if (cam.dist <= 500 && !this.camWarned[cid + '_500']) {
+            this.camWarned[cid + '_500'] = 1;
+            V.say({ bank: ['cam_500'], text: 'Камера через 500 метров' });
+          } else if (cam.dist <= 200 && !this.camWarned[cid + '_200']) {
+            this.camWarned[cid + '_200'] = 1;
+            V.say({ bank: ['cam_200'], text: 'Камера через 200 метров' });
+          }
+          camOut = { dist: cam.dist };
+        }
+      }
+
       return {
         progress: this.progress,
         total: route.total,
@@ -212,6 +231,7 @@
         remainTime: remainTime,
         point: p1,
         heading: heading,
+        cam: camOut,
         next: move ? { dist: dNext, info: move.info, street: move.name } : null,
         after: after ? { info: after.info, street: after.name } : null,
         off: off,
@@ -237,10 +257,9 @@
           this.announced[t] = 1;
           this.lastSpeakAt = now;
           var info = move.info;
-          var tail = move.name ? (' на ' + move.name) : '';
           V.say({
             bank: [DKEY[t] || 'd_300', info.bank],
-            text: 'Через ' + words(t) + ' ' + info.text.toLowerCase() + tail
+            text: 'Через ' + words(t) + ' ' + info.text.toLowerCase()
           });
           return;
         }

@@ -195,6 +195,26 @@
         "text":  "сейчас"
     },
     {
+        "key":  "cam_500",
+        "file":  "phrases/cam_500.wav",
+        "text":  "камера через 500 метров"
+    },
+    {
+        "key":  "cam_300",
+        "file":  "phrases/cam_300.wav",
+        "text":  "камера через 300 метров"
+    },
+    {
+        "key":  "cam_200",
+        "file":  "phrases/cam_200.wav",
+        "text":  "камера через 200 метров"
+    },
+    {
+        "key":  "cam_now",
+        "file":  "phrases/cam_now.wav",
+        "text":  "камера"
+    },
+    {
         "key":  "arrive",
         "file":  "phrases/arrive.wav",
         "text":  "вы прибыли в пункт назначения"
