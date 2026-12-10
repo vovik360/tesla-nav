@@ -550,8 +550,7 @@
         b.getEast().toFixed(4), b.getSouth().toFixed(4)
       ].join(',');
       var z = Math.round(M.map.getZoom());
-      fetch('https://jam.api.2gis.com/scores?view=' + encodeURIComponent(view) + '&z=' + z)
-        .then(function (r) { return r.json(); })
+      U.getJson('https://jam.api.2gis.com/scores?view=' + encodeURIComponent(view) + '&z=' + z, 8000)
         .then(function (j) {
           var p = (j.projects || [])[0];
           if (!p) { el.trfChip.classList.add('hidden'); return; }

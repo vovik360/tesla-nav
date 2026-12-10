@@ -168,6 +168,21 @@
     });
   };
 
+  /* fetch → JSON с таймаутом, чтобы зависший сервис не блокировал поиск */
+  U.getJson = function (url, ms) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 10000);
+    return fetch(url, { signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(
+        function (j) { clearTimeout(timer); return j; },
+        function (e) { clearTimeout(timer); throw e; }
+      );
+  };
+
   /* ══════════════════════ GPS ══════════════════════ */
   var G = TN.geo = {
     pos: null,

@@ -118,7 +118,7 @@
       if (bias && isFinite(bias.lat)) {
         url += '&lat=' + bias.lat.toFixed(4) + '&lon=' + bias.lon.toFixed(4);
       }
-      return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      return U.getJson(url, 6000).then(function (j) {
         var out = [], seen = {};
         (j.features || []).forEach(function (f) {
           if (!f.geometry || f.geometry.type !== 'Point') return;
@@ -179,7 +179,7 @@
     _nominatim: function (q) {
       var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=ru&q=' +
                 encodeURIComponent(q);
-      return fetch(url).then(function (r) { return r.json(); }).then(function (arr) {
+      return U.getJson(url, 10000).then(function (arr) {
         var out = [];
         (arr || []).forEach(function (it) {
           var lat = parseFloat(it.lat), lon = parseFloat(it.lon);
@@ -214,7 +214,7 @@
     reverse: function (pos) {
       var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ru&lat=' +
                 pos.lat.toFixed(6) + '&lon=' + pos.lon.toFixed(6);
-      return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      return U.getJson(url, 8000).then(function (j) {
         return j && j.display_name ? String(j.display_name).split(',').slice(0, 2).join(',').trim() : '';
       }).catch(function () { return ''; });
     }

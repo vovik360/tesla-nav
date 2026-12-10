@@ -171,14 +171,20 @@
     },
 
     _post: function (url, q) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
       return fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'data=' + encodeURIComponent(q)
+        body: 'data=' + encodeURIComponent(q),
+        signal: ctrl ? ctrl.signal : undefined
       }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
-      });
+      }).then(
+        function (j) { clearTimeout(timer); return j; },
+        function (e) { clearTimeout(timer); throw e; }
+      );
     },
 
     _merge: function (pts) {
