@@ -646,10 +646,16 @@
     el.etaTime.textContent = U.fmtClock(Date.now() + s.remainTime * 1000);
     el.etaSub.textContent = U.fmtDist(s.remain) + ' · ' + U.fmtDur(s.remainTime);
 
-    A.motion.targetProgress = s.progress;
-    A.motion.speed = pos.speed || 0;
-    A.motion.targetZoom = M.zoomForSpeed(pos.speed);
-    if (s.heading != null) A.motion.heading = s.heading;
+    var mt = A.motion;
+    var nowMs = performance.now();
+    mt.fromP = mt.progress;
+    mt.toP = s.progress;
+    mt.dur = mt.lastFix ? Math.max(0.35, Math.min(2, (nowMs - mt.lastFix) / 1000)) : 1;
+    mt.t0 = nowMs;
+    mt.lastFix = nowMs;
+    mt.speed = pos.speed || 0;
+    mt.targetZoom = M.zoomForSpeed(pos.speed);
+    if (s.heading != null) mt.heading = s.heading;
   }
 
   function iconSvg(info) {
@@ -674,6 +680,11 @@
     m.active = true;
     m.progress = GD.progress || 0;
     m.targetProgress = m.progress;
+    m.fromP = m.progress;
+    m.toP = m.progress;
+    m.t0 = performance.now();
+    m.dur = 1;
+    m.lastFix = 0;
     m.speed = 0;
     m.zoom = M.map.getZoom();
     m.targetZoom = m.zoom;
@@ -697,13 +708,17 @@
     var dt = Math.min(0.12, (ts - m.lastTs) / 1000);
     m.lastTs = ts;
 
-    if (dt > 0) {
-      m.progress += (m.speed || 0) * dt;
-      var err = m.targetProgress - m.progress;
-      if (Math.abs(err) > 40) m.progress = m.targetProgress;
-      else m.progress += err * Math.min(0.5, dt * 1.8);
-      m.progress = Math.max(0, Math.min(GD.route.total, m.progress));
+    /* линейная интерполяция между GPS-точками + лёгкая экстраполяция */
+    var k = m.dur > 0 ? (ts - m.t0) / (m.dur * 1000) : 1;
+    if (!isFinite(k) || k < 0) k = 0;
+    var prog;
+    if (k < 1) {
+      prog = m.fromP + (m.toP - m.fromP) * k;
+    } else {
+      var over = Math.max(0, (ts - m.t0) / 1000 - m.dur);
+      prog = m.toP + Math.min(6, (m.speed || 0) * over);
     }
+    m.progress = Math.max(0, Math.min(GD.route.total, prog));
 
     if (ts - m.lastRender >= 33) {
       m.lastRender = ts;
