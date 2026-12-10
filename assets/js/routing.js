@@ -10,9 +10,11 @@
       'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
     ],
 
-    build: function (from, to) {
-      var path = from.lon.toFixed(6) + ',' + from.lat.toFixed(6) + ';' +
-                 to.lon.toFixed(6) + ',' + to.lat.toFixed(6);
+    build: function (from, to, via) {
+      var pts = [from].concat(via || []).concat([to]);
+      var path = pts.map(function (p) {
+        return p.lon.toFixed(6) + ',' + p.lat.toFixed(6);
+      }).join(';');
       var query = '?overview=full&geometries=geojson&steps=true&alternatives=true&annotations=false';
 
       var chain = Promise.reject(new Error('start'));

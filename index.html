@@ -50,6 +50,10 @@
   <i class="dot"></i><span id="gpsText">поиск GPS…</span>
 </button>
 
+<button id="trfChip" type="button" class="chip hidden">
+  <i class="dot"></i><span id="trfText">Пробки —</span>
+</button>
+
 <!-- ─────────── предупреждение о камере ─────────── -->
 <div id="camChip" class="hidden">
   <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 3 7.5 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.5L15 3H9zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor"/></svg>
@@ -71,7 +75,7 @@
   <div class="sheet-head">
     <div class="searchbox">
       <svg viewBox="0 0 24 24" width="24" height="24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg>
-      <input id="searchInput" type="search" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Адрес, место или координаты">
+      <input id="searchInput" type="search" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Адрес, координаты или ссылка из Яндекс.Карт">
       <button id="searchClear" class="xbtn hidden" type="button">×</button>
     </div>
     <button id="sheetClose" class="btn ghost" type="button">Отмена</button>

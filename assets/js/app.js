@@ -21,6 +21,8 @@
     recents: U.store.get('tn.recent', []) || [],
     places: U.store.get('tn.places', {}) || {},
     pickFor: null,
+    via: [],
+    trfScore: null,
     rerouting: false,
     demoTimer: null,
     demoD: 0,
@@ -68,6 +70,8 @@
     document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     setTimeout(updateGpsChip, 300);
+    updateTraffic();
+    setInterval(updateTraffic, 300000);
     setInterval(tick, 1000);
     restoreLast();
     if (settings.demo) setTimeout(function () { toast('Демо-режим включён — GPS игнорируется', 4000); }, 800);
@@ -82,7 +86,7 @@
      'gpsGate', 'gpsAsk', 'gpsRetry', 'gpsLater', 'gpsGateText', 'settings', 'setClose', 'setVoice',
      'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
-     'lblHome', 'lblWork', 'setHome', 'setWork'].forEach(function (id) { el[id] = $(id); });
+     'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
@@ -240,6 +244,7 @@
   }
 
   function runSearch(q) {
+    if (importYandexLink(q)) return;
     var seq = ++A.searchSeq;
     el.sheetHint.classList.add('hidden');
     el.results.innerHTML = '<div class="res"><div class="ic">⏳</div><div class="tx">' +
@@ -280,6 +285,7 @@
 
   function chooseDest(r) {
     if (A.pickFor) { savePlace(A.pickFor, r); closeSheet(); return; }
+    A.via = [];
     A.dest = { lat: r.lat, lon: r.lon, title: r.title, sub: r.sub || '' };
     addRecent(A.dest);
     closeSheet();
@@ -296,6 +302,83 @@
   }
 
   /* ══════════════════════ маршрут ══════════════════════ */
+  /* Ссылка на маршрут из Яндекс.Карт: rtext=lat,lon~lat,lon (точки через ~) */
+  function parseYandexLink(str) {
+    var m = String(str || '').match(/https?:\/\/[^\s]*yandex\.[a-z.]+\/maps[^\s]*/i);
+    if (!m) return null;
+    var url = m[0];
+    var qs = url.split('?')[1] || '';
+    var q = {};
+    qs.split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i < 0) return;
+      try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {}
+    });
+    if (q.rtext) {
+      var pts = q.rtext.split('~').map(function (part) {
+        var c = String(part).split(',').map(Number);
+        return (c.length >= 2 && isFinite(c[0]) && isFinite(c[1]) && c[0] && c[1])
+          ? { lat: c[0], lon: c[1] } : null;
+      }).filter(Boolean);
+      if (pts.length) return { points: pts, raw: url };
+    }
+    if (q.ll) {
+      var c2 = q.ll.split(',').map(Number);
+      if (c2.length >= 2 && isFinite(c2[0]) && isFinite(c2[1])) {
+        return { points: [{ lat: c2[1], lon: c2[0] }], raw: url };
+      }
+    }
+    if (q.text) return { query: q.text };
+    return null;
+  }
+
+  function importYandexLink(text) {
+    var p = parseYandexLink(text);
+    if (!p) return false;
+    if (p.query) {
+      el.searchInput.value = p.query;
+      runSearch(p.query);
+      return true;
+    }
+    var pts = p.points;
+    var dest = pts[pts.length - 1];
+    A.via = pts.length > 2 ? pts.slice(1, -1) : [];
+    A.dest = {
+      lat: dest.lat, lon: dest.lon,
+      title: 'Точка из Яндекс.Карт',
+      sub: pts.length > 1 ? 'точек: ' + pts.length : ''
+    };
+    closeSheet();
+    toast(A.via.length ? 'Маршрут из Яндекса, промежуточных точек: ' + A.via.length : 'Маршрут из Яндекс.Карт', 2600);
+    buildRoute();
+    return true;
+  }
+
+  function updateTraffic() {
+    try {
+      var b = M.map.getBounds();
+      var view = [
+        b.getWest().toFixed(4), b.getNorth().toFixed(4),
+        b.getEast().toFixed(4), b.getSouth().toFixed(4)
+      ].join(',');
+      var z = Math.round(M.map.getZoom());
+      fetch('https://jam.api.2gis.com/scores?view=' + encodeURIComponent(view) + '&z=' + z)
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var p = (j.projects || [])[0];
+          if (!p) { el.trfChip.classList.add('hidden'); return; }
+          var s = p.score;
+          A.trfScore = s;
+          A.trfCity = p.name;
+          el.trfText.textContent = 'Пробки ' + s;
+          el.trfChip.classList.remove('ok', 'warn', 'bad');
+          el.trfChip.classList.add(s <= 3 ? 'ok' : (s <= 6 ? 'warn' : 'bad'));
+          el.trfChip.classList.remove('hidden');
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
   function buildRoute() {
     if (!A.dest) return;
     note('buildRoute');
@@ -311,7 +394,7 @@
     }
     A.state = 'loading';
     toast('Строим маршрут…', 1400);
-    R.build(from, A.dest).then(function (routes) {
+    R.build(from, A.dest, A.via).then(function (routes) {
       A.routes = routes;
       A.active = 0;
       M.showRoutes(routes, 0);
@@ -576,6 +659,7 @@
         var q = this.value.trim();
         if (q.length >= 2) {
           clearTimeout(t);
+          if (importYandexLink(q)) return;
           runSearch(q);
         }
       }
@@ -658,6 +742,10 @@
       if (e.target === el.gpsGate) hideGate();
     });
     el.gpsLater.addEventListener('click', hideGate);
+    el.trfChip.addEventListener('click', function () {
+      if (A.trfScore == null) return;
+      toast('Пробки: ' + A.trfScore + ' из 10' + (A.trfCity ? ' · ' + A.trfCity : '') + ' (2ГИС)', 2600);
+    });
     el.gpsChip.addEventListener('click', function () {
       if (G.err && G.err.code === 1) showGate('denied');
       else if (A.lastPos) toast('GPS: точность ' + Math.round(A.lastPos.acc) + ' м, обновление ' +
