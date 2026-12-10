@@ -1,5 +1,5 @@
 /* Офлайн-кэш оболочки, фраз и тайлов. */
-var VER = 'tn-v12';
+var VER = 'tn-v13';
 var SHELL = [
   './',
   'index.html',
@@ -65,7 +65,7 @@ self.addEventListener('fetch', function (e) {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: 'no-store' }).then(function (res) {
         var cp = res.clone();
         caches.open(VER).then(function (c) { c.put('index.html', cp); });
         return res;
@@ -78,7 +78,7 @@ self.addEventListener('fetch', function (e) {
 
   if (url.origin === self.location.origin) {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: 'no-store' }).then(function (res) {
         var cp = res.clone();
         caches.open(VER).then(function (c) { c.put(req, cp); });
         return res;
