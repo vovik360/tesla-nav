@@ -274,6 +274,13 @@
 
   function runSearch(q) {
     if (importYandexLink(q)) return;
+    if (isYandexText(q)) {
+      el.sheetHint.classList.add('hidden');
+      el.results.innerHTML = '<div class="res"><div class="ic">🗺</div><div class="tx">' +
+        '<div class="t1">Ссылка Яндекс.Карт без точек маршрута</div>' +
+        '<div class="t2">Постройте маршрут в Яндекс.Картах и нажмите «Поделиться маршрутом»</div></div></div>';
+      return;
+    }
     var seq = ++A.searchSeq;
     el.sheetHint.classList.add('hidden');
     el.results.innerHTML = '<div class="res"><div class="ic">⏳</div><div class="tx">' +
@@ -315,27 +322,38 @@
   function onPhoneRoute(text) {
     if (!text || A.pickFor) return;
     A.autoGo = true;
-    var ok = importYandexLink(text);
-    if (!ok) {
-      var c = S._parseCoords(text);
-      if (c) {
-        A.via = [];
-        A.dest = { lat: c.lat, lon: c.lon, title: c.title, sub: 'с телефона' };
-        closeSheet();
-        buildRoute();
-        ok = true;
-      }
-    }
-    if (!ok) {
-      ok = true;
-      S.query(text, A.lastPos).then(function (list) {
-        if (list && list[0]) { A.via = []; chooseDest(list[0]); }
-      });
-    }
-    if (ok) {
+
+    var res = importYandexLink(text);
+    if (res === 'pending') { V.chime('turn'); return; }
+    if (res) {
       V.chime('turn');
       toast('Маршрут с телефона получен', 2500);
+      return;
     }
+
+    if (isYandexText(text)) {
+      toast('Ссылка Яндекс.Карт не содержит точек маршрута. Нажмите «Поделиться маршрутом».', 6500);
+      return;
+    }
+
+    var c = S._parseCoords(text);
+    if (c) {
+      A.via = [];
+      A.dest = { lat: c.lat, lon: c.lon, title: c.title, sub: 'с телефона' };
+      closeSheet();
+      buildRoute();
+      V.chime('turn');
+      toast('Маршрут с телефона получен', 2500);
+      return;
+    }
+
+    S.query(text, A.lastPos).then(function (list) {
+      if (!list || !list[0]) return;
+      V.chime('turn');
+      toast('Маршрут с телефона получен', 2500);
+      A.via = [];
+      chooseDest(list[0]);
+    });
   }
 
   function updateHandshakeUi() {
@@ -370,45 +388,96 @@
   }
 
   /* ══════════════════════ маршрут ══════════════════════ */
-  /* Ссылка на маршрут из Яндекс.Карт: rtext=lat,lon~lat,lon (точки через ~) */
-  function parseYandexLink(str) {
-    var m = String(str || '').match(/https?:\/\/[^\s]*yandex\.[a-z.]+\/maps[^\s]*/i);
-    if (!m) return null;
-    var url = m[0];
-    var qs = url.split('?')[1] || '';
+  /* Ссылки Яндекс.Карт / Навигатора.
+     rtext — точки маршрута: lat,lon~lat,lon (широта, долгота).
+     ll, pt, poi[point], whatshere[point] — наоборот: lon,lat.
+     Короткие ссылки (/maps/-/…, clck.ru/…) разворачиваются отдельно. */
+  function parseQuery(str) {
+    var qs = String(str || '').split('#')[0].split('?')[1] || '';
     var q = {};
     qs.split('&').forEach(function (kv) {
+      if (!kv) return;
       var i = kv.indexOf('=');
-      if (i < 0) return;
-      try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {}
+      var k = i < 0 ? kv : kv.slice(0, i);
+      var v = i < 0 ? '' : kv.slice(i + 1);
+      try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch (e) {}
+      try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) {}
+      q[k] = v;
     });
+    return q;
+  }
+
+  function parsePair(s) {
+    var arr = String(s || '').trim().replace(/^\*/, '').split(',');
+    if (arr.length < 2) return null;
+    var lat = parseFloat(arr[0]), lon = parseFloat(arr[1]);
+    if (!isFinite(lat) || !isFinite(lon)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    return { lat: lat, lon: lon };
+  }
+
+  function parseLonLat(s) {
+    var arr = String(s || '').trim().replace(/^\*/, '').split(',');
+    if (arr.length < 2) return null;
+    return parsePair(arr[1] + ',' + arr[0]);
+  }
+
+  function isYandexText(text) {
+    return /(?:https?:\/\/|yandexmaps:\/\/|yandexnavi:\/\/)[^\s"'<>]*(?:yandex|clck\.ru)/i.test(String(text || ''));
+  }
+
+  function parseYandexLink(str) {
+    var m = String(str || '').match(/(?:https?:\/\/|yandexmaps:\/\/|yandexnavi:\/\/)[^\s"'<>]+/i);
+    if (!m) return null;
+    var url = m[0].replace(/[.,;:!?)\]}»]+$/, '');
+    if (!/yandex|clck\.ru/i.test(url)) return null;
+
+    var q = parseQuery(url);
+    var isShort = /\/maps\/-\/[A-Za-z0-9_-]+/i.test(url) ||
+                  /^https?:\/\/(?:www\.)?clck\.ru\//i.test(url);
+
     if (q.rtext) {
-      var pts = q.rtext.split('~').map(function (part) {
-        var c = String(part).split(',').map(Number);
-        return (c.length >= 2 && isFinite(c[0]) && isFinite(c[1]) && c[0] && c[1])
-          ? { lat: c[0], lon: c[1] } : null;
-      }).filter(Boolean);
+      var pts = q.rtext.split('~').map(parsePair).filter(Boolean);
       if (pts.length) return { points: pts, raw: url };
     }
-    if (q.ll) {
-      var c2 = q.ll.split(',').map(Number);
-      if (c2.length >= 2 && isFinite(c2[0]) && isFinite(c2[1])) {
-        return { points: [{ lat: c2[1], lon: c2[0] }], raw: url };
+
+    /* Яндекс.Навигатор: build_route_on_map / show_route */
+    if (q.lat_to != null && q.lon_to != null) {
+      var pts2 = [];
+      if (q.lat_from != null && q.lon_from != null) {
+        var fr = parsePair(q.lat_from + ',' + q.lon_from);
+        if (fr) pts2.push(fr);
       }
+      var to = parsePair(q.lat_to + ',' + q.lon_to);
+      if (to) { pts2.push(to); return { points: pts2, raw: url }; }
     }
-    if (q.text) return { query: q.text };
+
+    /* Конкретное место / организация */
+    var single = q['poi[point]'] || q['whatshere[point]'] ||
+                 (q.pt && q.pt.indexOf('~') === -1 ? q.pt : '');
+    if (single) {
+      var poi = parseLonLat(single);
+      if (poi) return { points: [poi], raw: url };
+    }
+
+    if (q.ll) {
+      var c = parseLonLat(q.ll);
+      if (c) return { points: [c], raw: url };
+    }
+
+    if (q.text) return { query: q.text, raw: url };
+    if (isShort) return { short: url, raw: url };
     return null;
   }
 
-  function importYandexLink(text) {
-    var p = parseYandexLink(text);
-    if (!p) return false;
+  function applyYandex(p) {
     if (p.query) {
       el.searchInput.value = p.query;
       runSearch(p.query);
-      return true;
+      return;
     }
-    var pts = p.points;
+    var pts = p.points || [];
+    if (!pts.length) return;
     var dest = pts[pts.length - 1];
     A.via = pts.length > 2 ? pts.slice(1, -1) : [];
     A.dest = {
@@ -417,8 +486,50 @@
       sub: pts.length > 1 ? 'точек: ' + pts.length : ''
     };
     closeSheet();
-    toast(A.via.length ? 'Маршрут из Яндекса, промежуточных точек: ' + A.via.length : 'Маршрут из Яндекс.Карт', 2600);
+    toast(A.via.length
+      ? 'Маршрут из Яндекса, промежуточных точек: ' + A.via.length
+      : 'Маршрут из Яндекс.Карт', 2600);
     buildRoute();
+    refineDestTitle(A.dest);
+  }
+
+  /* Подтягиваем человеческий адрес вместо «Точка из Яндекс.Карт» */
+  function refineDestTitle(dest) {
+    if (!dest || !S.reverse) return;
+    S.reverse(dest).then(function (name) {
+      if (!name || A.dest !== dest || dest.title !== 'Точка из Яндекс.Карт') return;
+      dest.title = name;
+      if (A.state === 'preview') renderPreview();
+      var last = U.store.get('tn.last', null);
+      if (last && last.dest && last.dest.lat === dest.lat && last.dest.lon === dest.lon) {
+        last.dest.title = name;
+        U.store.set('tn.last', last);
+      }
+    });
+  }
+
+  function resolveShortYandex(shortUrl) {
+    if (A._expanding) return;
+    A._expanding = true;
+    toast('Разбираю ссылку Яндекс.Карт…', 3500);
+    U.expandUrl(shortUrl).then(function (full) {
+      A._expanding = false;
+      var p = parseYandexLink(full);
+      if (!p || p.short) throw new Error('bad link');
+      applyYandex(p);
+      V.chime('turn');
+      toast('Маршрут с телефона получен', 2500);
+    }).catch(function () {
+      A._expanding = false;
+      toast('Не удалось разобрать короткую ссылку. Откройте её в Яндекс.Картах и скопируйте адрес из строки браузера.', 7000);
+    });
+  }
+
+  function importYandexLink(text) {
+    var p = parseYandexLink(text);
+    if (!p) return false;
+    if (p.short) { resolveShortYandex(p.short); return 'pending'; }
+    applyYandex(p);
     return true;
   }
 
@@ -543,7 +654,7 @@
 
     V.say({ bank: ['route_built', 'go'], text: 'Маршрут построен. Поехали.' });
     V.preload();
-    U.store.set('tn.last', { dest: A.dest, ts: Date.now(), nav: true });
+    U.store.set('tn.last', { dest: A.dest, via: A.via, ts: Date.now(), nav: true });
     if (settings.demo) startDemo();
   }
 
@@ -596,7 +707,7 @@
   function doReroute() {
     var from = A.lastPos;
     if (!from || !A.dest) { A.rerouting = false; GD.rerouting = false; return; }
-    R.build(from, A.dest).then(function (routes) {
+    R.build(from, A.dest, A.via).then(function (routes) {
       A.routes = routes;
       A.active = 0;
       M.showRoutes(routes, 0);
@@ -820,7 +931,7 @@
   }
 
   function bindUI() {
-    el.verLine.textContent = 'Версия 0.9 · ' + (window.isSecureContext ? 'HTTPS' : 'http — GPS не даст координаты');
+    el.verLine.textContent = 'Версия 1.0 · ' + (window.isSecureContext ? 'HTTPS' : 'http — GPS не даст координаты');
 
     el.btnSearch.addEventListener('click', openSheet);
     el.sheetClose.addEventListener('click', closeSheet);
@@ -1038,6 +1149,7 @@
       if (A.lastPos || settings.demo || tries > 12) {
         clearInterval(iv);
         A.dest = last.dest;
+        A.via = last.via || [];
         toast('Восстанавливаю прошлый маршрут…', 1600);
         buildRoute();
         setTimeout(function () {

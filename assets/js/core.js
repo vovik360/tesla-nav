@@ -138,6 +138,36 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   };
 
+  /* Разворачивает короткую ссылку (yandex.ru/maps/-/…, clck.ru/…) в полную.
+     Прямой fetch Яндекс режет CORS, поэтому идём через публичный Reader r.jina.ai. */
+  U.expandUrl = function (url) {
+    function jina(target) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 14000);
+      return fetch('https://r.jina.ai/' + target, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(function (txt) {
+          var m = txt.match(/Final URL:\s*(\S+)/i);
+          if (m) return m[1];
+          var m2 = txt.match(/URL Source:\s*(\S+)/i);
+          if (m2 && m2[1] !== target) return m2[1];
+          var m3 = txt.match(/https?:\/\/[^\s)\]]*yandex\.[^\s)\]]*(?:rtext|poi)/i);
+          return m3 ? m3[0] : null;
+        })
+        .catch(function () { return null; })
+        .then(function (u) { clearTimeout(timer); return u; });
+    }
+    return jina(url).then(function (u) {
+      return u || jina(url.replace(/^https:\/\//, 'http://'));
+    }).then(function (u) {
+      if (!u) throw new Error('Не удалось развернуть ссылку');
+      return u;
+    });
+  };
+
   /* ══════════════════════ GPS ══════════════════════ */
   var G = TN.geo = {
     pos: null,
