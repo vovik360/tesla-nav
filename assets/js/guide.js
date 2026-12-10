@@ -244,19 +244,32 @@
 
     _thresholds: function (pos) {
       var v = (pos && pos.speed) || 0;
-      if (v > 22) return [1000, 500, 200];
-      if (v > 11) return [500, 300, 100];
-      return [300, 150, 50];
+      if (v > 22) return [1000, 500, 300];
+      if (v > 11) return [500, 300, 150];
+      return [300, 150, 100];
     },
 
     _announce: function (move, d, pos) {
       var now = Date.now();
+
+      /* действие голосом — один раз на манёвр, до голосового троттлинга */
+      if (d <= 55 && !this.announced.action) {
+        this.announced.action = 1;
+        V.say({ bank: [move.info.bank], text: move.info.text });
+      }
+
+      /* в момент манёвра — только сигнал, без слов */
+      if (d <= 22 && !this.announced.beep) {
+        this.announced.beep = 1;
+        V.chime('turn');
+      }
+
       if (now - this.lastSpeakAt < 2600) return;
 
       var th = this._thresholds(pos);
       for (var i = 0; i < th.length; i++) {
         var t = th[i];
-        if (!this.announced[t] && d <= t && d > 28) {
+        if (!this.announced[t] && d <= t && d > 60) {
           this.announced[t] = 1;
           this.lastSpeakAt = now;
           var info = move.info;
@@ -268,17 +281,6 @@
         }
       }
 
-      if (d <= 28 && !this.announced.now) {
-        this.announced.now = 1;
-        this.lastSpeakAt = now;
-        V.chime('turn');
-        setTimeout(function () {
-          V.say({
-            bank: ['now', move.info.bank],
-            text: 'Сейчас ' + move.info.text.toLowerCase()
-          });
-        }, 190);
-      }
     }
   };
 
