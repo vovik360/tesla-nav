@@ -73,19 +73,31 @@
     <p class="tiny" style="margin:10px 0 0">В приложении «Команды» создай команду «В Теслу»:</p>
     <ol class="tiny" style="margin:8px 0 0;padding-left:20px">
       <li>Действие «Получить буфер обмена».</li>
-      <li>Действие «Получить содержимое URL»: адрес ниже, метод <b>POST</b>, тело запроса — <b>Текст</b>, значение — переменная «Буфер обмена».</li>
+      <li>Действие «Получить содержимое URL»:
+        <ul style="margin:4px 0 0;padding-left:18px">
+          <li>адрес: <b>https://ntfy.sh/</b></li>
+          <li>метод: <b>POST</b></li>
+          <li>тело запроса: <b>JSON</b></li>
+          <li>поле <b>topic</b> — значение ниже (кнопка «Копировать»)</li>
+          <li>поле <b>message</b> — переменная <b>«Буфер обмена»</b></li>
+        </ul>
+      </li>
       <li>По желанию: «Показать уведомление» — «Отправлено в машину».</li>
       <li>В настройках команды включи «Показывать в Пункте управления» (или добавь команду через «+» в Пункте управления).</li>
     </ol>
     <div class="row" style="margin-top:12px">
-      <input id="hookUrl" readonly style="flex:1;min-width:0;width:auto;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--text);font:14px/1.4 monospace;text-transform:none;letter-spacing:normal" value="">
-      <button id="copyHook" type="button" style="flex:none;min-height:0;margin-left:0;padding:0 16px;font-size:14px">Копировать</button>
+      <input id="hookTopic" readonly style="flex:1;min-width:0;width:auto;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--text);font:14px/1.4 monospace;text-transform:none;letter-spacing:normal" value="">
+      <button id="copyHook" type="button" style="flex:none;min-height:0;margin-left:0;padding:0 16px;font-size:14px">Копировать topic</button>
     </div>
     <div class="tiny" id="hookStatus" style="margin-top:8px"></div>
     <p class="tiny" style="margin-top:12px">
+      В некоторых версиях iOS вместо JSON есть тело «Текст»: тогда адрес —
+      <b>https://ntfy.sh/</b> + topic, а тело — переменная «Буфер обмена».
       Команда отправляет ссылку прямо на релей машины — страницу отправки открывать не нужно.
+    </p>
+    <p class="tiny" style="margin-top:12px">
       Если хочешь ещё и пункт «В Теслу» в меню «Поделиться» Яндекс.Карт, сделай вторую команду:
-      вход — URL из меню «Поделиться», дальше тот же «Получить содержимое URL» (POST, тело — вход команды).
+      вход — URL из меню «Поделиться», дальше те же JSON-поля, только <b>message</b> — вход команды.
     </p>
   </details>
 </div>
@@ -120,12 +132,12 @@
   }
 
   function hookBase() {
-    return code ? 'https://ntfy.sh/tesla-nav-' + code.toLowerCase() : '';
+    return code ? 'tesla-nav-' + code.toLowerCase() : '';
   }
 
   function refreshHook() {
-    if (!$('hookUrl')) return;
-    $('hookUrl').value = hookBase();
+    if (!$('hookTopic')) return;
+    $('hookTopic').value = hookBase();
     $('hookStatus').textContent = code ? '' : 'Сначала укажи код машины.';
   }
 
@@ -180,11 +192,11 @@
     $('copyHook').addEventListener('click', function () {
       var u = hookBase();
       if (!u) { $('hookStatus').textContent = 'Сначала укажи код машины.'; return; }
-      function ok() { $('hookStatus').textContent = 'Адрес скопирован.'; }
+      function ok() { $('hookStatus').textContent = 'topic скопирован.'; }
       function manual() {
-        $('hookUrl').focus();
-        $('hookUrl').select();
-        $('hookStatus').textContent = 'Адрес выделен — нажми «Копировать».';
+        $('hookTopic').focus();
+        $('hookTopic').select();
+        $('hookStatus').textContent = 'topic выделен — нажми «Копировать».';
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(u).then(ok).catch(manual);
