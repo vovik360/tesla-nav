@@ -323,7 +323,7 @@
     if (!text || A.pickFor) return;
     A.autoGo = true;
 
-    var res = importYandexLink(text);
+    var res = importYandexLink(text, true);
     if (res === 'pending') { V.chime('turn'); return; }
     if (res) {
       V.chime('turn');
@@ -332,6 +332,7 @@
     }
 
     if (isYandexText(text)) {
+      A.autoGo = false;
       toast('Ссылка Яндекс.Карт не содержит точек маршрута. Нажмите «Поделиться маршрутом».', 6500);
       return;
     }
@@ -348,7 +349,7 @@
     }
 
     S.query(text, A.lastPos).then(function (list) {
-      if (!list || !list[0]) return;
+      if (!list || !list[0]) { A.autoGo = false; return; }
       V.chime('turn');
       toast('Маршрут с телефона получен', 2500);
       A.via = [];
@@ -460,20 +461,27 @@
       if (poi) return { points: [poi], raw: url };
     }
 
+    if (q.text) return { query: q.text, raw: url };
+
     if (q.ll) {
       var c = parseLonLat(q.ll);
       if (c) return { points: [c], raw: url };
     }
 
-    if (q.text) return { query: q.text, raw: url };
     if (isShort) return { short: url, raw: url };
     return null;
   }
 
-  function applyYandex(p) {
+  function applyYandex(p, autoPick) {
     if (p.query) {
       el.searchInput.value = p.query;
-      runSearch(p.query);
+      if (autoPick) {
+        S.query(p.query, A.lastPos).then(function (list) {
+          if (list && list[0]) chooseDest(list[0]);
+        });
+      } else {
+        runSearch(p.query);
+      }
       return;
     }
     var pts = p.points || [];
@@ -508,7 +516,7 @@
     });
   }
 
-  function resolveShortYandex(shortUrl) {
+  function resolveShortYandex(shortUrl, autoPick) {
     if (A._expanding) return;
     A._expanding = true;
     toast('Разбираю ссылку Яндекс.Карт…', 3500);
@@ -516,20 +524,21 @@
       A._expanding = false;
       var p = parseYandexLink(full);
       if (!p || p.short) throw new Error('bad link');
-      applyYandex(p);
-      V.chime('turn');
-      toast('Маршрут с телефона получен', 2500);
+      applyYandex(p, autoPick);
+      if (autoPick) V.chime('turn');
+      toast(autoPick ? 'Маршрут с телефона получен' : 'Маршрут из Яндекс.Карт', 2500);
     }).catch(function () {
       A._expanding = false;
+      if (autoPick) A.autoGo = false;
       toast('Не удалось разобрать короткую ссылку. Откройте её в Яндекс.Картах и скопируйте адрес из строки браузера.', 7000);
     });
   }
 
-  function importYandexLink(text) {
+  function importYandexLink(text, autoPick) {
     var p = parseYandexLink(text);
     if (!p) return false;
-    if (p.short) { resolveShortYandex(p.short); return 'pending'; }
-    applyYandex(p);
+    if (p.short) { resolveShortYandex(p.short, autoPick); return 'pending'; }
+    applyYandex(p, autoPick);
     return true;
   }
 
