@@ -23,8 +23,8 @@
         attributionControl: false,
         minZoom: 3,
         maxZoom: 18,
-        zoomSnap: 1,
-        zoomDelta: 1,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5,
         fadeAnimation: true,
         zoomAnimation: true,
         inertia: true

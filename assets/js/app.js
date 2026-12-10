@@ -24,6 +24,11 @@
     via: [],
     trfScore: null,
     autoGo: false,
+    motion: {
+      active: false, raf: 0, progress: 0, targetProgress: 0,
+      speed: 0, heading: 0, zoom: 15, targetZoom: 16,
+      lastTs: 0, lastRender: 0
+    },
     rerouting: false,
     demoTimer: null,
     demoD: 0,
@@ -509,6 +514,8 @@
     GD.onOffRoute = onOffRoute;
     if (settings.demo) { GD.progress = 0; GD.hint = 0; A.demoD = 0; }
 
+    startMotion();
+
     var p = A.lastPos || (settings.demo ? demoFallbackPos() : null);
     if (settings.demo && GD.route) {
       var sp = U.pointAt(GD.route.coords, GD.route.cum, 0);
@@ -530,6 +537,7 @@
 
   function stopNav() {
     note('stopNav');
+    stopMotion();
     GD.stop();
     A.state = 'idle';
     A.rerouting = false;
@@ -547,6 +555,7 @@
 
   function onArrive() {
     note('onArrive remain=' + Math.round(GD.route ? GD.route.total - GD.progress : -1));
+    stopMotion();
     var title = A.dest ? A.dest.title : '';
     A.state = 'idle';
     el.banner.classList.add('hidden');
@@ -637,10 +646,10 @@
     el.etaTime.textContent = U.fmtClock(Date.now() + s.remainTime * 1000);
     el.etaSub.textContent = U.fmtDist(s.remain) + ' · ' + U.fmtDur(s.remainTime);
 
-    var p = s.point || pos;
-    var h = (s.heading != null) ? s.heading : pos.heading;
-    M.setCar(p, h, pos.acc);
-    M.follow(p, M.zoomForSpeed(pos.speed));
+    A.motion.targetProgress = s.progress;
+    A.motion.speed = pos.speed || 0;
+    A.motion.targetZoom = M.zoomForSpeed(pos.speed);
+    if (s.heading != null) A.motion.heading = s.heading;
   }
 
   function iconSvg(info) {
@@ -656,6 +665,63 @@
     }
     return '<svg viewBox="0 0 100 100" style="transform:rotate(' + info.rot + 'deg)">' +
       '<path d="M50 4 L84 50 H64 V96 H36 V50 H16 Z" fill="currentColor"/></svg>';
+  }
+
+  /* ══════════════════════ плавное движение ══════════════════════ */
+  function startMotion() {
+    var m = A.motion;
+    if (m.active) return;
+    m.active = true;
+    m.progress = GD.progress || 0;
+    m.targetProgress = m.progress;
+    m.speed = 0;
+    m.zoom = M.map.getZoom();
+    m.targetZoom = m.zoom;
+    m.lastTs = 0;
+    m.lastRender = 0;
+    m.raf = requestAnimationFrame(motionTick);
+  }
+
+  function stopMotion() {
+    var m = A.motion;
+    m.active = false;
+    if (m.raf) cancelAnimationFrame(m.raf);
+    m.raf = 0;
+  }
+
+  function motionTick(ts) {
+    var m = A.motion;
+    if (!m.active) return;
+    if (!GD.route) { m.active = false; return; }
+    if (!m.lastTs) m.lastTs = ts;
+    var dt = Math.min(0.12, (ts - m.lastTs) / 1000);
+    m.lastTs = ts;
+
+    if (dt > 0) {
+      m.progress += (m.speed || 0) * dt;
+      var err = m.targetProgress - m.progress;
+      if (Math.abs(err) > 40) m.progress = m.targetProgress;
+      else m.progress += err * Math.min(0.5, dt * 1.8);
+      m.progress = Math.max(0, Math.min(GD.route.total, m.progress));
+    }
+
+    if (ts - m.lastRender >= 33) {
+      m.lastRender = ts;
+      var route = GD.route;
+      var p = U.pointAt(route.coords, route.cum, m.progress);
+      var p2 = U.pointAt(route.coords, route.cum, Math.min(m.progress + 15, route.total));
+      if (p) {
+        var h = (p2 && U.dist(p, p2) > 1) ? U.bearing(p, p2) : m.heading;
+        m.heading = h;
+        M.setCar(p, h, A.lastPos && A.lastPos.acc);
+        if (M.followMode) {
+          var c = U.pointAt(route.coords, route.cum, Math.min(m.progress + 35, route.total)) || p;
+          m.zoom += (m.targetZoom - m.zoom) * 0.15;
+          M.map.setView([c.lat, c.lon], m.zoom, { animate: false });
+        }
+      }
+    }
+    m.raf = requestAnimationFrame(motionTick);
   }
 
   /* ══════════════════════ демо ══════════════════════ */
