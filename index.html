@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Навигатор</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/vendor/leaflet.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- ─────────── навигация: верхняя плашка манёвра ─────────── -->
+<div id="banner" class="hidden">
+  <div class="bn-icon"><div class="bn-arrow" id="bnArrow"></div></div>
+  <div class="bn-body">
+    <div class="bn-dist" id="bnDist">—</div>
+    <div class="bn-street" id="bnStreet"></div>
+    <div class="bn-next" id="bnNext"></div>
+  </div>
+</div>
+
+<!-- ─────────── поиск (свободный режим) ─────────── -->
+<div id="searchbar">
+  <button id="btnSearch" type="button">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg>
+    <span>Куда едем?</span>
+  </button>
+</div>
+
+<!-- ─────────── кнопки справа ─────────── -->
+<div id="fabs">
+  <button id="btnNorth" class="fab" type="button" title="Север вверху"><span id="northNeedle">N</span></button>
+  <button id="btnRecenter" class="fab" type="button" title="К машине">
+    <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.2A2.8 2.8 0 1 0 12 12a2.8 2.8 0 0 0 0-5.8z" fill="currentColor"/></svg>
+  </button>
+  <button id="btnSettings" class="fab" type="button" title="Настройки">
+    <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm8.5 2.2.1 1.3-.1 1.3-2.2.4a6.6 6.6 0 0 1-.8 1.9l1.3 1.8-1.8 1.8-1.8-1.3a6.6 6.6 0 0 1-1.9.8l-.4 2.2h-2.6l-.4-2.2a6.6 6.6 0 0 1-1.9-.8l-1.8 1.3-1.8-1.8 1.3-1.8a6.6 6.6 0 0 1-.8-1.9l-2.2-.4-.1-1.3.1-1.3 2.2-.4c.2-.7.4-1.3.8-1.9L5.7 7.5l1.8-1.8L9.3 7c.6-.4 1.2-.6 1.9-.8l.4-2.2h2.6l.4 2.2c.7.2 1.3.4 1.9.8l1.8-1.3 1.8 1.8-1.3 1.8c.4.6.6 1.2.8 1.9l2.2.4z" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<!-- ─────────── статус GPS ─────────── -->
+<button id="gpsChip" type="button" class="chip">
+  <i class="dot"></i><span id="gpsText">поиск GPS…</span>
+</button>
+
+<!-- ─────────── нижняя панель навигации ─────────── -->
+<div id="hud" class="hidden">
+  <div class="speedo"><b id="speedVal">0</b><small>км/ч</small></div>
+  <div class="hud-eta">
+    <div class="eta-time" id="etaTime">—</div>
+    <div class="eta-sub" id="etaSub"></div>
+  </div>
+  <button id="btnStop" class="btn danger" type="button">Завершить</button>
+</div>
+
+<!-- ─────────── шторка поиска ─────────── -->
+<div id="sheet" class="overlay hidden">
+  <div class="sheet-head">
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" width="24" height="24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg>
+      <input id="searchInput" type="search" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Адрес, место или координаты">
+      <button id="searchClear" class="xbtn hidden" type="button">×</button>
+    </div>
+    <button id="sheetClose" class="btn ghost" type="button">Отмена</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="results" id="results"></div>
+  <div class="sheet-hint" id="sheetHint">Начните вводить адрес — подсказки появятся сами</div>
+</div>
+
+<!-- ─────────── карточка маршрута ─────────── -->
+<div id="preview" class="hidden">
+  <div class="pv-head">
+    <div>
+      <div class="pv-time" id="pvTime">—</div>
+      <div class="pv-sub" id="pvSub"></div>
+    </div>
+    <button id="pvClose" class="xbtn" type="button">×</button>
+  </div>
+  <div class="pv-dest" id="pvDest"></div>
+  <div class="pv-alts" id="pvAlts"></div>
+  <button id="btnGo" class="btn accent big" type="button">Поехали</button>
+</div>
+
+<!-- ─────────── прибытие ─────────── -->
+<div id="arriveCard" class="overlay hidden">
+  <div class="card">
+    <div class="card-icon ok">✓</div>
+    <h2>Вы на месте</h2>
+    <p id="arriveAddr"></p>
+    <button id="arriveDone" class="btn accent big" type="button">Готово</button>
+  </div>
+</div>
+
+<!-- ─────────── разрешение геолокации ─────────── -->
+<div id="gpsGate" class="overlay hidden">
+  <div class="card">
+    <div class="card-icon">◎</div>
+    <h2>Нужен доступ к GPS</h2>
+    <p id="gpsGateText">Браузер машины отдаёт свои координаты сайту, но только после разрешения. Нажмите кнопку и подтвердите запрос, который появится сверху экрана.</p>
+    <button id="gpsAsk" class="btn accent big" type="button">Разрешить геолокацию</button>
+    <button id="gpsRetry" class="btn ghost" type="button">Проверить ещё раз</button>
+    <button id="gpsLater" class="btn ghost" type="button">Позже</button>
+    <p class="tiny">Работает только по HTTPS. Если запрос не появился — разрешите геолокацию для этого сайта в настройках браузера и перезагрузите страницу.</p>
+  </div>
+</div>
+
+<!-- ─────────── настройки ─────────── -->
+<div id="settings" class="overlay hidden">
+  <div class="card wide">
+    <div class="row-head">
+      <h2>Настройки</h2>
+      <button id="setClose" class="xbtn" type="button">×</button>
+    </div>
+
+    <label class="row"><span>Голосовые подсказки</span>
+      <input id="setVoice" type="checkbox" class="sw">
+    </label>
+
+    <label class="row"><span>Голос</span>
+      <select id="setVoiceMode" class="sel">
+        <option value="bank">Записи (работают всегда)</option>
+        <option value="tts">Синтез браузера</option>
+        <option value="auto">Авто</option>
+      </select>
+    </label>
+
+    <button id="btnVoiceTest" class="btn ghost wide" type="button">Проверить голос</button>
+
+    <label class="row"><span>Карта</span>
+      <select id="setBase" class="sel">
+        <option value="gis">2ГИС</option>
+        <option value="osm">OpenStreetMap</option>
+      </select>
+    </label>
+
+    <label class="row"><span>Ночная тема</span>
+      <input id="setNight" type="checkbox" class="sw">
+    </label>
+
+    <label class="row"><span>Демо-режим (без GPS)</span>
+      <input id="setDemo" type="checkbox" class="sw">
+    </label>
+
+    <label class="row"><span>Диагностика GPS</span>
+      <input id="setDebug" type="checkbox" class="sw">
+    </label>
+
+    <div class="debug hidden" id="debugBox"></div>
+
+    <div class="tiny" id="verLine"></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<div id="attrib">© 2ГИС · OpenStreetMap</div>
+
+<script src="assets/vendor/leaflet.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/map.js"></script>
+<script src="assets/js/routing.js"></script>
+<script src="assets/js/guide.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

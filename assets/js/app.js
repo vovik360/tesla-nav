@@ -1,0 +1,704 @@
+/* Сборка интерфейса: поиск → маршрут → ведение. */
+(function () {
+  'use strict';
+  var U = TN.util, G = TN.geo, V = TN.voice, M = TN.map, R = TN.routing, S = TN.search, GD = TN.guide;
+
+  function $(id) { return document.getElementById(id); }
+  var el = {};
+
+  var DEF = { voice: true, voiceMode: 'bank', base: 'gis', night: false, demo: false, debug: false };
+  var settings = Object.assign({}, DEF, U.store.get('tn.settings', {}) || {});
+
+  var A = {
+    state: 'idle',
+    dest: null,
+    routes: [],
+    active: 0,
+    lastPos: null,
+    lastFixAt: 0,
+    firstFix: true,
+    searchSeq: 0,
+    recents: U.store.get('tn.recent', []) || [],
+    rerouting: false,
+    demoTimer: null,
+    demoD: 0,
+    demoPrev: null,
+    gateShown: false,
+    gpsLostSaid: false,
+    log: []
+  };
+
+  function note(s) {
+    try {
+      A.log.push(new Date().toISOString().slice(11, 19) + ' ' + s);
+      if (A.log.length > 300) A.log.shift();
+    } catch (e) {}
+  }
+
+  /* ══════════════════════ запуск ══════════════════════ */
+  function init() {
+    cacheEls();
+    M.init(settings.base);
+    M.onTileFail = function () {
+      toast('Карта 2ГИС недоступна — включил OpenStreetMap');
+      settings.base = 'osm';
+      saveSettings();
+      if (el.setBase) el.setBase.value = 'osm';
+    };
+
+    V.enabled = !!settings.voice;
+    V.mode = settings.voiceMode || 'bank';
+    V.init();
+    applyNight();
+
+    bindUI();
+    G.on(onGeo);
+    G.start();
+
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+    if ('wakeLock' in navigator) {
+      try { navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+    }
+
+    document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    setTimeout(updateGpsChip, 300);
+    setInterval(tick, 1000);
+    restoreLast();
+    if (settings.demo) setTimeout(function () { toast('Демо-режим включён — GPS игнорируется', 4000); }, 800);
+  }
+
+  function cacheEls() {
+    ['banner', 'bnArrow', 'bnDist', 'bnStreet', 'bnNext', 'searchbar', 'btnSearch',
+     'fabs', 'btnNorth', 'btnRecenter', 'btnSettings', 'gpsChip', 'gpsText', 'hud',
+     'speedVal', 'etaTime', 'etaSub', 'btnStop', 'sheet', 'sheetClose', 'searchInput',
+     'searchClear', 'results', 'chips', 'sheetHint', 'preview', 'pvTime', 'pvSub',
+     'pvDest', 'pvAlts', 'pvClose', 'btnGo', 'arriveCard', 'arriveAddr', 'arriveDone',
+     'gpsGate', 'gpsAsk', 'gpsRetry', 'gpsLater', 'gpsGateText', 'settings', 'setClose', 'setVoice',
+     'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
+     'debugBox', 'toast', 'attrib', 'verLine', 'map'].forEach(function (id) { el[id] = $(id); });
+  }
+
+  function saveSettings() { U.store.set('tn.settings', settings); }
+
+  function applyNight() {
+    document.body.classList.toggle('night', !!settings.night);
+  }
+
+  /* ══════════════════════ GPS ══════════════════════ */
+  function onGeo(pos, err) {
+    if (settings.demo) return;
+    if (err) {
+      if (err.code === 1 && A.state === 'idle' && !A.dest) showGate('denied');
+      updateGpsChip();
+      return;
+    }
+    if (pos) handlePos(pos);
+  }
+
+  function handlePos(pos) {
+    A.lastPos = pos;
+    A.lastFixAt = Date.now();
+    A.gpsLostSaid = false;
+    if (A.gateShown) hideGate();
+
+    M.setCar(pos, pos.heading, pos.acc);
+
+    if (A.state === 'nav') {
+      var snap = GD.update(pos);
+      if (snap) renderNav(snap, pos);
+      speedVal.textContent = String(Math.max(0, Math.round((pos.speed || 0) * 3.6)));
+    } else {
+      speedVal.textContent = String(Math.max(0, Math.round((pos.speed || 0) * 3.6)));
+      if (A.firstFix) {
+        A.firstFix = false;
+        M.map.setView([pos.lat, pos.lon], 16, { animate: false });
+      } else if (M.followMode) {
+        M.follow(pos, M.map.getZoom());
+      }
+    }
+    updateGpsChip();
+  }
+
+  function updateGpsChip() {
+    var p = A.lastPos, e = G.err, age = A.lastFixAt ? Date.now() - A.lastFixAt : 1e9;
+    el.gpsChip.classList.remove('ok', 'warn');
+    if (settings.demo) {
+      el.gpsChip.classList.add('ok');
+      gpsText.textContent = 'Демо';
+      return;
+    }
+    if (p && age < 8000) {
+      el.gpsChip.classList.add('ok');
+      gpsText.textContent = p.acc ? Math.round(p.acc) + ' м' : 'GPS';
+    } else if (e && e.code === 1) {
+      gpsText.textContent = 'GPS выкл';
+    } else if (e) {
+      el.gpsChip.classList.add('warn');
+      gpsText.textContent = e.code === 3 ? 'нет сигнала' : 'GPS…';
+    } else {
+      el.gpsChip.classList.add('warn');
+      gpsText.textContent = 'GPS…';
+    }
+  }
+
+  function showGate(reason) {
+    if (A.gateShown || settings.demo) return;
+    A.gateShown = true;
+    el.gpsGateText.textContent = reason === 'denied'
+      ? 'Доступ к геолокации запрещён. Разрешите его для этого сайта и нажмите «Проверить ещё раз».'
+      : 'Браузер машины отдаёт свои координаты сайту, но только после разрешения. Нажмите кнопку и подтвердите запрос, который появится сверху экрана.';
+    el.gpsGate.classList.remove('hidden');
+  }
+
+  function hideGate() {
+    A.gateShown = false;
+    el.gpsGate.classList.add('hidden');
+  }
+
+  /* ══════════════════════ поиск ══════════════════════ */
+  function openSheet() {
+    el.sheet.classList.remove('hidden');
+    el.searchInput.value = '';
+    el.searchClear.classList.add('hidden');
+    el.results.innerHTML = '';
+    renderChips();
+    showRecents();
+    setTimeout(function () { try { el.searchInput.focus(); } catch (e) {} }, 80);
+  }
+
+  function closeSheet() { el.sheet.classList.add('hidden'); }
+
+  function showRecents() {
+    if (!A.recents.length) {
+      el.results.innerHTML = '<div class="res"><div class="ic">🔎</div><div class="tx">' +
+        '<div class="t1">Введите адрес</div><div class="t2">Улица и дом, место или «55.75, 37.61»</div></div></div>';
+      el.sheetHint.classList.remove('hidden');
+      return;
+    }
+    el.sheetHint.classList.add('hidden');
+    el.results.innerHTML = '<div class="tiny" style="padding:8px 14px 4px">Недавние</div>' +
+      A.recents.map(function (r, i) {
+        return rowHtml(r, i, 'rec');
+      }).join('');
+    bindRows('rec', A.recents);
+  }
+
+  function renderChips() {
+    var chips = [];
+    if (A.recents.length) {
+      chips.push({ label: '🕘 Недавние', action: 'recents' });
+    }
+    chips.push({ label: '📍 Центр карты', action: 'center' });
+    if (A.lastPos) chips.push({ label: '🚗 Я здесь', action: 'here' });
+
+    el.chips.innerHTML = chips.map(function (c) {
+      return '<button class="chip" data-act="' + c.action + '">' + c.label + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(el.chips.querySelectorAll('.chip'), function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-act');
+        if (act === 'recents') { if (A.recents.length) showRecents(); }
+        if (act === 'center') {
+          var c = M.map.getCenter();
+          chooseDest({ lat: c.lat, lon: c.lng, title: 'Центр карты', sub: '' });
+        }
+        if (act === 'here' && A.lastPos) {
+          chooseDest({ lat: A.lastPos.lat, lon: A.lastPos.lon, title: 'Моё местоположение', sub: '' });
+        }
+      });
+    });
+  }
+
+  function rowHtml(r, i, kind) {
+    return '<button class="res" data-k="' + kind + '" data-i="' + i + '">' +
+      '<div class="ic">' + (r.icon || '📍') + '</div>' +
+      '<div class="tx"><div class="t1">' + U.escape(r.title) + '</div>' +
+      '<div class="t2">' + U.escape(r.sub || '') + '</div></div>' +
+      (r.d ? '<div class="km">' + U.fmtDist(r.d) + '</div>' : '') +
+      '</button>';
+  }
+
+  function bindRows(kind, list) {
+    Array.prototype.forEach.call(el.results.querySelectorAll('.res[data-k]'), function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.getAttribute('data-i');
+        if (kind === 'rec') chooseDest(list[i]);
+        else chooseDest(list[i]);
+      });
+    });
+  }
+
+  function runSearch(q) {
+    var seq = ++A.searchSeq;
+    el.sheetHint.classList.add('hidden');
+    el.results.innerHTML = '<div class="res"><div class="ic">⏳</div><div class="tx">' +
+      '<div class="t1">Ищем «' + U.escape(q) + '»…</div></div></div>';
+    S.query(q, A.lastPos).then(function (list) {
+      if (seq !== A.searchSeq) return;
+      if (!list.length) {
+        el.results.innerHTML = '<div class="res"><div class="ic">🤷</div><div class="tx">' +
+          '<div class="t1">Ничего не найдено</div><div class="t2">Попробуйте иначе: «улица, дом, город»</div></div></div>';
+        return;
+      }
+      A._searchResults = list;
+      el.results.innerHTML = list.map(function (r, i) { return rowHtml(r, i, 'q'); }).join('');
+      bindRows('q', list);
+    });
+  }
+
+  function chooseDest(r) {
+    A.dest = { lat: r.lat, lon: r.lon, title: r.title, sub: r.sub || '' };
+    addRecent(A.dest);
+    closeSheet();
+    buildRoute();
+  }
+
+  function addRecent(d) {
+    A.recents = A.recents.filter(function (r) {
+      return U.dist(r, d) > 40;
+    });
+    A.recents.unshift({ lat: d.lat, lon: d.lon, title: d.title, sub: d.sub, icon: '🕘' });
+    A.recents = A.recents.slice(0, 8);
+    U.store.set('tn.recent', A.recents);
+  }
+
+  /* ══════════════════════ маршрут ══════════════════════ */
+  function buildRoute() {
+    if (!A.dest) return;
+    note('buildRoute');
+    var from = A.lastPos;
+    if (settings.demo && !from) from = demoFallbackPos();
+    if (!from) {
+      var c = M.map.getCenter();
+      from = { lat: c.lat, lon: c.lng };
+      if (!A._warnedNoGps) {
+        A._warnedNoGps = true;
+        toast('Нет GPS — маршрут от центра карты');
+      }
+    }
+    A.state = 'loading';
+    toast('Строим маршрут…', 1400);
+    R.build(from, A.dest).then(function (routes) {
+      A.routes = routes;
+      A.active = 0;
+      M.showRoutes(routes, 0);
+      M.fitRoutes(routes, 0);
+      renderPreview();
+      el.preview.classList.remove('hidden');
+      el.searchbar.classList.add('hidden');
+      A.state = 'preview';
+      if (GD.moves) { /* noop */ }
+    }).catch(function (e) {
+      A.state = 'idle';
+      el.searchbar.classList.remove('hidden');
+      toast('Не удалось построить маршрут. Проверьте интернет.');
+      console.error(e);
+    });
+  }
+
+  function renderPreview() {
+    var routes = A.routes, i = A.active, r = routes[i];
+    el.pvTime.textContent = U.fmtDur(r.duration);
+    el.pvSub.textContent = U.fmtDist(r.distance) + ' · прибытие в ' + U.fmtClock(Date.now() + r.duration * 1000);
+    el.pvDest.textContent = 'до ' + A.dest.title;
+    el.pvAlts.innerHTML = routes.map(function (rr, k) {
+      var cls = k === i ? 'alt on' : 'alt';
+      return '<button class="' + cls + '" data-i="' + k + '">' +
+        '<div class="a1">' + U.fmtDur(rr.duration) + '</div>' +
+        '<div class="a2">' + U.fmtDist(rr.distance) + (k === 0 ? ' · быстрый' : ' · альтернатива') + '</div>' +
+        '</button>';
+    }).join('');
+    Array.prototype.forEach.call(el.pvAlts.querySelectorAll('.alt'), function (b) {
+      b.addEventListener('click', function () {
+        A.active = +b.getAttribute('data-i');
+        M.showRoutes(A.routes, A.active);
+        M.fitRoutes(A.routes, A.active);
+        renderPreview();
+      });
+    });
+  }
+
+  function startNav() {
+    if (!A.routes.length) return;
+    note('startNav');
+    V.prime();
+    A.state = 'nav';
+    el.preview.classList.add('hidden');
+    el.searchbar.classList.add('hidden');
+    el.banner.classList.remove('hidden');
+    el.hud.classList.remove('hidden');
+    el.arriveCard.classList.add('hidden');
+
+    M.showRoutes(A.routes, A.active);
+    M.setFollow(true);
+    GD.start(A.routes[A.active], A.dest);
+    GD.onArrive = onArrive;
+    GD.onOffRoute = onOffRoute;
+    if (settings.demo) { GD.progress = 0; GD.hint = 0; A.demoD = 0; }
+
+    var p = A.lastPos || (settings.demo ? demoFallbackPos() : null);
+    if (settings.demo && GD.route) {
+      var sp = U.pointAt(GD.route.coords, GD.route.cum, 0);
+      var fp = { lat: sp.lat, lon: sp.lon, acc: 5, speed: 14, heading: null, ts: Date.now() };
+      var s0 = GD.update(fp);
+      if (s0) renderNav(s0, fp);
+      M.follow(fp, 16);
+    } else if (p) {
+      var s = GD.update(p);
+      if (s) renderNav(s, p);
+      M.follow(p, 16);
+    }
+
+    V.say({ bank: ['route_built', 'go'], text: 'Маршрут построен. Поехали.' });
+    V.preload();
+    U.store.set('tn.last', { dest: A.dest, ts: Date.now(), nav: true });
+    if (settings.demo) startDemo();
+  }
+
+  function stopNav() {
+    note('stopNav');
+    GD.stop();
+    A.state = 'idle';
+    A.rerouting = false;
+    el.banner.classList.add('hidden');
+    el.hud.classList.add('hidden');
+    el.searchbar.classList.remove('hidden');
+    M.clearRoutes();
+    U.store.del('tn.last');
+    V.stop();
+    if (settings.demo) stopDemo();
+  }
+
+  function onArrive() {
+    note('onArrive remain=' + Math.round(GD.route ? GD.route.total - GD.progress : -1));
+    var title = A.dest ? A.dest.title : '';
+    A.state = 'idle';
+    el.banner.classList.add('hidden');
+    el.hud.classList.add('hidden');
+    el.searchbar.classList.remove('hidden');
+    el.arriveAddr.textContent = title;
+    el.arriveCard.classList.remove('hidden');
+    M.clearRoutes();
+    U.store.del('tn.last');
+    if (settings.demo) stopDemo();
+  }
+
+  function onOffRoute() {
+    note('offRoute');
+    if (A.rerouting) return;
+    A.rerouting = true;
+    V.say({ bank: ['off_route', 'rerouting'], text: 'Вы отклонились от маршрута. Перестраиваю маршрут.' });
+    setTimeout(function () { doReroute(); }, 900);
+  }
+
+  function doReroute() {
+    var from = A.lastPos;
+    if (!from || !A.dest) { A.rerouting = false; GD.rerouting = false; return; }
+    R.build(from, A.dest).then(function (routes) {
+      A.routes = routes;
+      A.active = 0;
+      M.showRoutes(routes, 0);
+      GD.start(routes[0], A.dest);
+      GD.onArrive = onArrive;
+      GD.onOffRoute = onOffRoute;
+      setTimeout(function () { A.rerouting = false; }, 4000);
+    }).catch(function () {
+      A.rerouting = false;
+      GD.rerouting = false;
+    });
+  }
+
+  function renderNav(s, pos) {
+    if (!s) return;
+    if (s.arrived) return;
+
+    var info = s.next.info;
+    el.bnArrow.innerHTML = iconSvg(info);
+    el.bnDist.textContent = U.fmtDist(s.next.dist);
+    if (s.next.street) {
+      el.bnStreet.textContent = 'на ' + s.next.street;
+    } else {
+      el.bnStreet.textContent = info.text;
+    }
+    if (s.after) {
+      el.bnNext.textContent = 'затем ' + s.after.info.short + (s.after.street ? ' на ' + s.after.street : '');
+    } else {
+      el.bnNext.textContent = '';
+    }
+
+    el.etaTime.textContent = U.fmtClock(Date.now() + s.remainTime * 1000);
+    el.etaSub.textContent = U.fmtDist(s.remain) + ' · ' + U.fmtDur(s.remainTime);
+
+    var p = s.point || pos;
+    var h = (s.heading != null) ? s.heading : pos.heading;
+    M.setCar(p, h, pos.acc);
+    M.follow(p, M.zoomForSpeed(pos.speed));
+  }
+
+  function iconSvg(info) {
+    if (info.icon === 'roundabout') {
+      return '<svg viewBox="0 0 100 100">' +
+        '<path d="M50 12a38 38 0 1 0 27 11" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>' +
+        '<path d="M79 4l14 19-23 6z" fill="currentColor"/></svg>';
+    }
+    if (info.icon === 'arrive') {
+      return '<svg viewBox="0 0 100 100">' +
+        '<path d="M30 6v88" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>' +
+        '<path d="M36 10h46L70 32l12 22H36z" fill="currentColor"/></svg>';
+    }
+    return '<svg viewBox="0 0 100 100" style="transform:rotate(' + info.rot + 'deg)">' +
+      '<path d="M50 4 L84 50 H64 V96 H36 V50 H16 Z" fill="currentColor"/></svg>';
+  }
+
+  /* ══════════════════════ демо ══════════════════════ */
+  function demoFallbackPos() {
+    var c = M.map.getCenter();
+    return { lat: c.lat, lon: c.lng, acc: 5, speed: 0, heading: 0, ts: Date.now() };
+  }
+
+  function startDemo() {
+    stopDemo();
+    A.demoD = GD.progress || 0;
+    A.demoTimer = setInterval(function () {
+      if (!settings.demo || A.state !== 'nav' || !GD.route) return;
+      A.demoD += 14;
+      if (A.demoD >= GD.route.total) A.demoD = GD.route.total - 1;
+      var pt = U.pointAt(GD.route.coords, GD.route.cum, A.demoD);
+      var pt2 = U.pointAt(GD.route.coords, GD.route.cum, Math.min(A.demoD + 12, GD.route.total));
+      var hd = U.bearing(pt, pt2);
+      handlePos({ lat: pt.lat, lon: pt.lon, acc: 5, speed: 14, heading: hd, ts: Date.now() });
+    }, 1000);
+  }
+
+  function stopDemo() {
+    if (A.demoTimer) clearInterval(A.demoTimer);
+    A.demoTimer = null;
+  }
+
+  function setDemo(on) {
+    note('demo=' + on);
+    settings.demo = !!on;
+    saveSettings();
+    if (on) {
+      hideGate();
+      A.firstFix = true;
+      handlePos(demoFallbackPos());
+      if (A.state === 'nav') startDemo();
+      toast('Демо: машина поедет по маршруту сама');
+    } else {
+      stopDemo();
+      A.firstFix = true;
+      G.start();
+    }
+  }
+
+  /* ══════════════════════ настройки ══════════════════════ */
+  function openSettings() {
+    el.setVoice.checked = !!settings.voice;
+    el.setVoiceMode.value = settings.voiceMode;
+    el.setBase.value = settings.base;
+    el.setNight.checked = !!settings.night;
+    el.setDemo.checked = !!settings.demo;
+    el.setDebug.checked = !!settings.debug;
+    el.debugBox.classList.toggle('hidden', !settings.debug);
+    el.settings.classList.remove('hidden');
+  }
+
+  function bindUI() {
+    el.verLine.textContent = 'Версия 0.9 · ' + (window.isSecureContext ? 'HTTPS' : 'http — GPS не даст координаты');
+
+    el.btnSearch.addEventListener('click', openSheet);
+    el.sheetClose.addEventListener('click', closeSheet);
+    el.pvClose.addEventListener('click', function () {
+      el.preview.classList.add('hidden');
+      el.searchbar.classList.remove('hidden');
+      M.clearRoutes();
+      A.state = 'idle';
+    });
+    el.btnGo.addEventListener('click', startNav);
+    el.btnStop.addEventListener('click', stopNav);
+    el.arriveDone.addEventListener('click', function () {
+      el.arriveCard.classList.add('hidden');
+    });
+
+    var t = null;
+    el.searchInput.addEventListener('input', function () {
+      var q = this.value.trim();
+      el.searchClear.classList.toggle('hidden', !q);
+      clearTimeout(t);
+      if (!q) { showRecents(); return; }
+      if (q.length < 3) return;
+      t = setTimeout(function () { runSearch(q); }, 450);
+    });
+    el.searchInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var q = this.value.trim();
+        if (q.length >= 2) {
+          clearTimeout(t);
+          runSearch(q);
+        }
+      }
+    });
+    el.searchClear.addEventListener('click', function () {
+      el.searchInput.value = '';
+      el.searchClear.classList.add('hidden');
+      showRecents();
+      el.searchInput.focus();
+    });
+
+    el.btnRecenter.addEventListener('click', function () {
+      M.setFollow(true);
+      el.btnRecenter.classList.remove('off');
+      var p = A.lastPos || (settings.demo ? demoFallbackPos() : null);
+      if (p) M.map.setView([p.lat, p.lon], A.state === 'nav' ? 16 : 16, { animate: true });
+    });
+    el.btnNorth.addEventListener('click', function () {
+      M.setFollow(!M.followMode);
+      el.btnRecenter.classList.toggle('off', !M.followMode);
+      toast(M.followMode ? 'Карта следит за машиной' : 'Карта свободна');
+    });
+
+    el.btnSettings.addEventListener('click', openSettings);
+    el.setClose.addEventListener('click', function () { el.settings.classList.add('hidden'); });
+    el.settings.addEventListener('click', function (e) {
+      if (e.target === el.settings) el.settings.classList.add('hidden');
+    });
+
+    el.setVoice.addEventListener('change', function () {
+      settings.voice = this.checked; V.enabled = this.checked; saveSettings();
+    });
+    el.setVoiceMode.addEventListener('change', function () {
+      settings.voiceMode = this.value; V.mode = this.value; saveSettings();
+    });
+    el.setBase.addEventListener('change', function () {
+      settings.base = this.value; M.setBase(this.value); saveSettings();
+    });
+    el.setNight.addEventListener('change', function () {
+      settings.night = this.checked; applyNight(); saveSettings();
+    });
+    el.setDemo.addEventListener('change', function () { setDemo(this.checked); });
+    el.setDebug.addEventListener('change', function () {
+      settings.debug = this.checked;
+      el.debugBox.classList.toggle('hidden', !this.checked);
+      saveSettings();
+    });
+    el.btnVoiceTest.addEventListener('click', function () {
+      V.prime();
+      V.enabled = true;
+      V.say({ bank: ['d_300', 'm_right'], text: 'Через 300 метров поверните направо' });
+    });
+
+    el.gpsAsk.addEventListener('click', function () {
+      V.prime();
+      G.ask();
+      setTimeout(function () {
+        if (A.lastPos && Date.now() - A.lastFixAt < 4000) hideGate();
+      }, 1200);
+    });
+    el.gpsRetry.addEventListener('click', function () {
+      G.start();
+      toast('Проверяю GPS…');
+      setTimeout(function () {
+        if (A.lastPos && Date.now() - A.lastFixAt < 4000) { hideGate(); toast('GPS работает'); }
+        else toast('Сигнала нет. Проверьте разрешение.');
+      }, 2500);
+    });
+    el.gpsGate.addEventListener('click', function (e) {
+      if (e.target === el.gpsGate) hideGate();
+    });
+    el.gpsLater.addEventListener('click', hideGate);
+    el.gpsChip.addEventListener('click', function () {
+      if (G.err && G.err.code === 1) showGate('denied');
+      else if (A.lastPos) toast('GPS: точность ' + Math.round(A.lastPos.acc) + ' м, обновление ' +
+        (G.interval ? (G.interval / 1000).toFixed(1) + ' с' : '—'));
+      else showGate();
+    });
+
+    M.map.on('dragstart', function () {
+      M.setFollow(false);
+      el.btnRecenter.classList.add('off');
+    });
+    M.map.on('zoomstart', function () {
+      if (A.state !== 'nav') return;
+    });
+
+    /* нельзя масштабировать страницу жестами */
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  }
+
+  /* ══════════════════════ диагностика / тик ══════════════════════ */
+  function tick() {
+    updateGpsChip();
+
+    var p = A.lastPos;
+    if (A.state === 'nav' && p) {
+      var age = Date.now() - A.lastFixAt;
+      if (age > 9000 && !A.gpsLostSaid) {
+        A.gpsLostSaid = true;
+        V.say({ bank: ['gps_lost'], text: 'Нет сигнала GPS' });
+      }
+    }
+
+    if (settings.debug) {
+      var lines = [];
+      lines.push('secure: ' + window.isSecureContext);
+      lines.push('gps err: ' + (G.err ? G.err.code + ' ' + (G.err.message || '') : '—'));
+      if (p) {
+        lines.push('lat/lon: ' + p.lat.toFixed(6) + ', ' + p.lon.toFixed(6));
+        lines.push('точность: ' + Math.round(p.acc) + ' м');
+        lines.push('скорость: ' + ((p.speed || 0) * 3.6).toFixed(1) + ' км/ч');
+        lines.push('курс: ' + (p.heading == null ? '—' : Math.round(p.heading) + '°'));
+        lines.push('возраст: ' + ((Date.now() - p.ts) / 1000).toFixed(1) + ' с');
+        lines.push('интервал: ' + (G.interval ? (G.interval / 1000).toFixed(2) + ' с' : '—'));
+      } else {
+        lines.push('координат ещё нет');
+      }
+      if (GD.route) {
+        lines.push('маршрут: ' + Math.round(GD.progress) + ' / ' + Math.round(GD.route.total) + ' м');
+      }
+      el.debugBox.textContent = lines.join('\n');
+    }
+  }
+
+  /* ══════════════════════ восстановление маршрута ══════════════════════ */
+  function restoreLast() {
+    note('restoreCheck');
+    var last = U.store.get('tn.last', null);
+    if (!last || !last.nav || !last.dest) return;
+    if (Date.now() - last.ts > 2 * 3600 * 1000) { U.store.del('tn.last'); return; }
+
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (A.state !== 'idle' || A.dest) { clearInterval(iv); return; }
+      tries++;
+      if (A.lastPos || settings.demo || tries > 12) {
+        clearInterval(iv);
+        A.dest = last.dest;
+        toast('Восстанавливаю прошлый маршрут…', 1600);
+        buildRoute();
+        setTimeout(function () {
+          if (A.state === 'preview') toast('Маршрут готов — нажмите «Поехали»', 2200);
+        }, 1800);
+      }
+    }, 500);
+  }
+
+  /* ══════════════════════ тост ══════════════════════ */
+  var toastTimer = null;
+  function toast(text, ms) {
+    el.toast.textContent = text;
+    el.toast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.classList.add('hidden'); }, ms || 2400);
+  }
+
+  TN.app = A;
+  TN.note = note;
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
