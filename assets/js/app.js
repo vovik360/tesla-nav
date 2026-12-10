@@ -93,7 +93,8 @@
      'setVoiceMode', 'btnVoiceTest', 'setBase', 'setNight', 'setDemo', 'setDebug',
      'debugBox', 'toast', 'attrib', 'verLine', 'map', 'camChip', 'camDist',
      'lblHome', 'lblWork', 'setHome', 'setWork', 'trfChip', 'trfText',
-     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew', 'camLimit'].forEach(function (id) { el[id] = $(id); });
+     'setHandshake', 'hsBox', 'hsCode', 'hsQr', 'hsStatus', 'hsNew', 'camLimit',
+     'limitSign', 'limitVal'].forEach(function (id) { el[id] = $(id); });
   }
 
   function saveSettings() { U.store.set('tn.settings', settings); }
@@ -530,6 +531,8 @@
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
     el.camChip.classList.add('hidden');
+    el.limitSign.classList.add('hidden');
+    el.speedVal.classList.remove('over');
     el.searchbar.classList.remove('hidden');
     M.clearRoutes();
     U.store.del('tn.last');
@@ -544,6 +547,8 @@
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
     el.camChip.classList.add('hidden');
+    el.limitSign.classList.add('hidden');
+    el.speedVal.classList.remove('over');
     el.searchbar.classList.remove('hidden');
     el.arriveAddr.textContent = title;
     el.arriveCard.classList.remove('hidden');
@@ -590,6 +595,18 @@
       el.bnNext.textContent = 'затем ' + s.after.info.short + (s.after.street ? ' на ' + s.after.street : '');
     } else {
       el.bnNext.textContent = '';
+    }
+
+    var overLimit = !!(s.cam && s.cam.limit && s.cam.over != null && s.cam.over >= 19);
+    if (s.cam && s.cam.limit) {
+      el.limitSign.classList.remove('hidden');
+      el.limitVal.textContent = s.cam.limit;
+      el.limitSign.classList.toggle('over', overLimit);
+      el.speedVal.classList.toggle('over', overLimit);
+    } else {
+      el.limitSign.classList.add('hidden');
+      el.limitSign.classList.remove('over');
+      el.speedVal.classList.remove('over');
     }
 
     if (s.cam) {
