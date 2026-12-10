@@ -1,0 +1,57 @@
+name: Sign iPhone shortcut
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "assets/shortcuts/v-teclu.plist"
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign via Shortcuty
+        run: |
+          python3 - <<'PY'
+          import base64, json, urllib.request
+
+          path = "assets/shortcuts/v-teclu.plist"
+          data = open(path, "rb").read()
+          boundary = "----shortcuty-boundary"
+
+          body = b""
+          body += ("--" + boundary + "\r\n").encode()
+          body += b'Content-Disposition: form-data; name="file"; filename="v-teclu.plist"\r\n'
+          body += b"Content-Type: application/octet-stream\r\n\r\n"
+          body += data + b"\r\n"
+          body += ("--" + boundary + "--\r\n").encode()
+
+          req = urllib.request.Request(
+              "https://sign.shortcuty.app/api/v1/sign?response=json",
+              data=body,
+              headers={
+                  "Content-Type": "multipart/form-data; boundary=" + boundary,
+                  "User-Agent": "curl/8.0",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=120) as r:
+              j = json.loads(r.read())
+
+          out = base64.b64decode(j["file"]["content_base64"])
+          open("assets/shortcuts/v-teclu.shortcut", "wb").write(out)
+          print("signed:", len(out), "bytes")
+          PY
+
+      - name: Commit signed shortcut
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/shortcuts/v-teclu.shortcut
+          git commit -m "Sign v-teclu shortcut" || echo "nothing to commit"
+          git push
