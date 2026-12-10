@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Yandex API test</title>
+<style>
+  html,body{margin:0;height:100%;font:14px/1.4 monospace;background:#111;color:#0f0}
+  #map{position:absolute;inset:0}
+  #log{position:absolute;z-index:9999;right:0;top:0;width:520px;max-height:100%;overflow:auto;background:rgba(0,0,0,.85);padding:10px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="log"></div>
+<script>
+  var out = document.getElementById('log');
+  function log(s){ out.textContent += s + '\n'; }
+  window.onerror = function(m, u, l){ log('JS ERROR: ' + m + ' @' + l); };
+  log('loading api...');
+</script>
+<script src="https://api-maps.yandex.ru/2.1/?apikey=6c74c274-0858-4bc2-ba20-1bff1f5a53b3&lang=ru_RU"></script>
+<script>
+if (typeof ymaps === 'undefined') {
+  log('API LOAD FAILED (ymaps undefined)');
+} else {
+  ymaps.ready(function () {
+    try {
+      var map = new ymaps.Map('map', { center: [55.751, 37.618], zoom: 12, controls: [] });
+      log('map OK');
+      try { map.controls.add('trafficControl'); log('trafficControl added'); }
+      catch (e) { log('traffic control FAIL: ' + e.message); }
+
+      try {
+        log('traffic provider: ' + (ymaps.traffic && ymaps.traffic.provider ? Object.keys(ymaps.traffic.provider).join(',') : 'none'));
+      } catch (e) { log('traffic provider err: ' + e.message); }
+
+      ymaps.route([[55.751, 37.618], [55.85, 37.48]], { avoidTrafficJams: true }).then(function (route) {
+        try {
+          var paths = route.getPaths();
+          var segs = paths.get(0).getSegments();
+          log('route OK: len=' + Math.round(route.getLength()) + ' time=' + Math.round(route.getTime() / 60) + ' min, segments=' + segs.length);
+          var s0 = segs.get(0);
+          log('seg0: len=' + Math.round(s0.getLength()) +
+              ' action=' + (s0.getAction ? s0.getAction() : '?') +
+              ' street=' + (s0.getStreet ? s0.getStreet() : '?'));
+        } catch (e) { log('route parse FAIL: ' + e.message); }
+      }, function (e) { log('route FAIL: ' + (e && (e.message || e))); });
+
+      ymaps.geocode('Москва, Красная площадь', { results: 1 }).then(function (res) {
+        var o = res.geoObjects.get(0);
+        log('geocode OK: ' + (o ? o.properties.get('text') : 'none'));
+      }, function (e) { log('geocode FAIL: ' + (e && (e.message || e))); });
+
+      setTimeout(function () {
+        log('map zooms: ' + map.getZoom());
+      }, 4000);
+    } catch (e) {
+      log('INIT FAIL: ' + e.message);
+    }
+  });
+}
+</script>
+</body>
+</html>
