@@ -246,7 +246,7 @@
 
     init: function () {
       var self = this;
-      fetch('assets/phrases/index.json', { cache: 'no-store' })
+      fetch('assets/phrases/index.json?v=7', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (list) {
           list.forEach(function (it) {
