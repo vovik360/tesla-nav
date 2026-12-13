@@ -881,12 +881,12 @@
       if (p) {
         var hRoute = (p2 && U.dist(p, p2) > 3) ? U.bearing(p, p2) : m.heading;
         /* на месте и на совсем малой скорости курс не дёргаем */
-        if ((m.speed || 0) > 1.0) m.heading = smoothAngle(m.heading, hRoute, 0.12);
+        if ((m.speed || 0) > 1.0) m.heading = smoothAngle(m.heading, hRoute, 0.18);
         if (settings.headingUp) {
-          m.bearing = smoothAngle(m.bearing, m.heading, 0.2);
-          if (m.appliedBearing == null || Math.abs(U.angleDiff(m.appliedBearing, m.bearing)) > 0.5) {
-            m.appliedBearing = m.bearing;
-            M.setBearing(-m.bearing);
+          m.bearing = m.heading;
+          if (m.appliedBearing == null || Math.abs(U.angleDiff(m.appliedBearing, m.heading)) > 0.5) {
+            m.appliedBearing = m.heading;
+            M.setBearing(-m.heading);
           }
           M.setCar(p, 0, A.lastPos && A.lastPos.acc);
         } else {
