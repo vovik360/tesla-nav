@@ -31,6 +31,7 @@
       lastTs: 0, lastRender: 0
     },
     rerouting: false,
+    freeHeading: null,
     demoTimer: null,
     demoD: 0,
     demoPrev: null,
@@ -141,13 +142,17 @@
     A.gpsLostSaid = false;
     if (A.gateShown) hideGate();
 
-    M.setCar(pos, pos.heading, pos.acc);
-
     if (A.state === 'nav') {
+      /* курс в навигации считаем по маршруту и сглаживаем — сырой GPS-курс даёт тремор */
+      M.setAccuracy(pos, pos.acc);
       var snap = GD.update(pos);
       if (snap) renderNav(snap, pos);
       speedVal.textContent = String(Math.max(0, Math.round((pos.speed || 0) * 3.6)));
     } else {
+      if (pos.heading != null && (pos.speed || 0) > 1) {
+        A.freeHeading = A.freeHeading == null ? pos.heading : smoothAngle(A.freeHeading, pos.heading, 0.25);
+      }
+      M.setCar(pos, A.freeHeading, pos.acc);
       speedVal.textContent = String(Math.max(0, Math.round((pos.speed || 0) * 3.6)));
       if (A.firstFix) {
         A.firstFix = false;
@@ -789,7 +794,6 @@
     mt.lastFix = nowMs;
     mt.speed = pos.speed || 0;
     mt.targetZoom = M.zoomForSpeed(pos.speed);
-    if (s.heading != null) mt.heading = s.heading;
   }
 
   function iconSvg(info) {
@@ -808,6 +812,16 @@
   }
 
   /* ══════════════════════ плавное движение ══════════════════════ */
+  function smoothAngle(from, to, k) {
+    return (from + U.angleDiff(from, to) * k + 360) % 360;
+  }
+
+  function routeHeadingAt(prog) {
+    if (!GD.route) return 0;
+    var a = U.pointAt(GD.route.coords, GD.route.cum, prog);
+    var b = U.pointAt(GD.route.coords, GD.route.cum, Math.min(prog + 25, GD.route.total));
+    return (a && b && U.dist(a, b) > 2) ? U.bearing(a, b) : 0;
+  }
   function startMotion() {
     var m = A.motion;
     if (m.active) return;
@@ -816,6 +830,11 @@
     m.targetProgress = m.progress;
     m.fromP = m.progress;
     m.toP = m.progress;
+    var h0 = routeHeadingAt(m.progress);
+    m.heading = h0;
+    m.bearing = h0;
+    m.appliedBearing = null;
+    if (settings.headingUp) M.setBearing(-h0);
     m.t0 = performance.now();
     m.dur = 1;
     m.lastFix = 0;
@@ -858,15 +877,20 @@
       m.lastRender = ts;
       var route = GD.route;
       var p = U.pointAt(route.coords, route.cum, m.progress);
-      var p2 = U.pointAt(route.coords, route.cum, Math.min(m.progress + 15, route.total));
+      var p2 = U.pointAt(route.coords, route.cum, Math.min(m.progress + 30, route.total));
       if (p) {
-        var h = (p2 && U.dist(p, p2) > 1) ? U.bearing(p, p2) : m.heading;
-        m.heading = h;
+        var hRoute = (p2 && U.dist(p, p2) > 3) ? U.bearing(p, p2) : m.heading;
+        /* на месте и на совсем малой скорости курс не дёргаем */
+        if ((m.speed || 0) > 1.0) m.heading = smoothAngle(m.heading, hRoute, 0.12);
         if (settings.headingUp) {
-          M.setBearing(-h);
+          m.bearing = smoothAngle(m.bearing, m.heading, 0.2);
+          if (m.appliedBearing == null || Math.abs(U.angleDiff(m.appliedBearing, m.bearing)) > 0.5) {
+            m.appliedBearing = m.bearing;
+            M.setBearing(-m.bearing);
+          }
           M.setCar(p, 0, A.lastPos && A.lastPos.acc);
         } else {
-          M.setCar(p, h, A.lastPos && A.lastPos.acc);
+          M.setCar(p, m.heading, A.lastPos && A.lastPos.acc);
         }
         if (M.followMode) {
           var c = U.pointAt(route.coords, route.cum, Math.min(m.progress + 35, route.total)) || p;
@@ -993,7 +1017,13 @@
       settings.headingUp = settings.headingUp === false;
       saveSettings();
       el.setHeading.checked = settings.headingUp;
-      if (!settings.headingUp) M.setBearing(0);
+      if (!settings.headingUp) {
+        M.setBearing(0);
+      } else {
+        A.motion.bearing = A.motion.heading;
+        A.motion.appliedBearing = null;
+        M.setBearing(-A.motion.heading);
+      }
       el.btnNorth.classList.toggle('active', settings.headingUp);
       toast(settings.headingUp ? 'Карта по курсу' : 'Север вверху');
     });
@@ -1022,7 +1052,13 @@
     el.setHeading.addEventListener('change', function () {
       settings.headingUp = this.checked;
       saveSettings();
-      if (!this.checked) M.setBearing(0);
+      if (!this.checked) {
+        M.setBearing(0);
+      } else {
+        A.motion.bearing = A.motion.heading;
+        A.motion.appliedBearing = null;
+        M.setBearing(-A.motion.heading);
+      }
     });
     el.setPitch.addEventListener('change', function () {
       settings.pitch3d = this.checked;

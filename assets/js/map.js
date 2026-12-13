@@ -121,6 +121,13 @@
       }
     },
 
+    /* Только кружок точности — машину двигает плавная интерполяция */
+    setAccuracy: function (pos, accuracy) {
+      if (!this.accCircle || !accuracy) return;
+      this.accCircle.setLatLng([pos.lat, pos.lon]);
+      this.accCircle.setRadius(Math.min(accuracy, 150));
+    },
+
     /* ══════ маршрут ══════ */
     showRoutes: function (routes, activeIndex) {
       var map = this.map;
