@@ -25,7 +25,7 @@
         maxZoom: 18,
         zoomSnap: 0.25,
         zoomDelta: 0.5,
-        fadeAnimation: true,
+        fadeAnimation: false,
         zoomAnimation: true,
         inertia: true,
         rotate: true,
@@ -39,14 +39,16 @@
 
       this.layers.gis = L.tileLayer(
         'https://tile{s}.maps.2gis.com/tiles?x={x}&y={y}&z={z}&v=1',
-        { subdomains: ['0', '1', '2', '3'], maxZoom: 18, minZoom: 3, keepBuffer: 3 }
+        { subdomains: ['0', '1', '2', '3'], maxZoom: 18, minZoom: 3, keepBuffer: 4, updateWhenZooming: false }
       );
       this.layers.osm = L.tileLayer(
         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        { maxZoom: 19, minZoom: 3, keepBuffer: 3 }
+        { maxZoom: 19, minZoom: 3, keepBuffer: 4, updateWhenZooming: false }
       );
 
       var self = this;
+      this.layers.gis.on('tileload', function () { self._errCount = 0; });
+      this.layers.osm.on('tileload', function () { self._errCount = 0; });
       this.layers.gis.on('tileerror', function () {
         self._errCount++;
         if (self._errCount > 10) {

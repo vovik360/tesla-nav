@@ -104,6 +104,8 @@
     progress: 0,
     hint: 0,
     offCount: 0,
+    off: false,
+    offSince: 0,
     nextIdx: -1,
     announced: {},
     lastSpeakAt: 0,
@@ -122,6 +124,8 @@
       this.active = true;
       this.arrived = false;
       this.offCount = 0;
+      this.off = false;
+      this.offSince = 0;
       this.rerouting = false;
       this.nextIdx = -1;
       this.announced = {};
@@ -148,6 +152,9 @@
       this.nextIdx = -1;
       this.arrived = false;
       this.rerouting = false;
+      this.off = false;
+      this.offCount = 0;
+      this.offSince = 0;
     },
 
     update: function (pos) {
@@ -158,12 +165,28 @@
       this.hint = pr.index;
 
       var off = pr.off;
-      if (off > 55) this.offCount++; else if (this.offCount > 0) this.offCount--;
+      var now = Date.now();
+      var urgent = off > 150;
 
-      if (pr.progress > this.progress - 40) this.progress = pr.progress;
+      if (off > 45 || urgent) {
+        if (!this.offSince) this.offSince = now;
+        this.offCount++;
+        this.off = true;
+        if (urgent) this.offCount = Math.max(this.offCount, 3);
+      } else if (off < 30) {
+        this.off = false;
+        this.offCount = 0;
+        this.offSince = 0;
+      } else if (this.offCount > 0) {
+        this.offCount--;
+      }
+
+      /* пока реально вне маршрута — прогресс не примагничиваем к точке съезда */
+      if (!this.off && pr.progress > this.progress - 40) this.progress = pr.progress;
       if (this.progress > route.total) this.progress = route.total;
 
-      if (this.offCount >= 3 && !this.rerouting && this.onOffRoute) {
+      if (!this.rerouting && this.onOffRoute &&
+          (this.offCount >= 2 || urgent || (this.offSince && now - this.offSince > 2000))) {
         this.rerouting = true;
         this.onOffRoute();
       }

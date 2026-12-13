@@ -28,9 +28,13 @@
     motion: {
       active: false, raf: 0, progress: 0, targetProgress: 0,
       speed: 0, heading: 0, zoom: 15, targetZoom: 16,
-      lastTs: 0, lastRender: 0
+      lastTs: 0, lastRender: 0, autoZoom: false,
+      lastCenter: null, lastAppliedZoom: 0
     },
     rerouting: false,
+    offRoute: false,
+    rerouteRetry: null,
+    zooming: false,
     freeHeading: null,
     demoTimer: null,
     demoD: 0,
@@ -637,6 +641,10 @@
     note('startNav');
     V.prime();
     A.state = 'nav';
+    A.offRoute = false;
+    A.rerouting = false;
+    A.zooming = false;
+    if (A.rerouteRetry) { clearTimeout(A.rerouteRetry); A.rerouteRetry = null; }
     el.preview.classList.add('hidden');
     el.searchbar.classList.add('hidden');
     el.banner.classList.remove('hidden');
@@ -679,6 +687,9 @@
     GD.stop();
     A.state = 'idle';
     A.rerouting = false;
+    A.offRoute = false;
+    A.zooming = false;
+    if (A.rerouteRetry) { clearTimeout(A.rerouteRetry); A.rerouteRetry = null; }
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
     el.camChip.classList.add('hidden');
@@ -697,6 +708,9 @@
     M.resetNorth();
     var title = A.dest ? A.dest.title : '';
     A.state = 'idle';
+    A.offRoute = false;
+    A.zooming = false;
+    if (A.rerouteRetry) { clearTimeout(A.rerouteRetry); A.rerouteRetry = null; }
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
     el.camChip.classList.add('hidden');
@@ -712,33 +726,82 @@
 
   function onOffRoute() {
     note('offRoute');
-    if (A.rerouting) return;
+    if (A.rerouting || A.rerouteRetry) return;
     A.rerouting = true;
+    A.offRoute = true;
     V.say({ bank: ['off_route', 'rerouting'], text: 'Вы отклонились от маршрута. Перестраиваю маршрут.' });
-    setTimeout(function () { doReroute(); }, 900);
+    setTimeout(function () { doReroute(); }, 700);
+  }
+
+  /* Оставляем только те via-точки, которые ещё впереди по старому маршруту */
+  function futureVia() {
+    var old = A.routes[A.active];
+    if (!old || !A.via.length) return A.via.slice();
+    var base = Math.max(0, GD.progress || 0);
+    return A.via.filter(function (v) {
+      var pr = U.projectOnLine(old.coords, old.cum, v, 0);
+      return !pr || pr.progress > base + 80;
+    });
+  }
+
+  function resetMotionToRoute() {
+    var m = A.motion;
+    m.progress = GD.progress || 0;
+    m.targetProgress = m.progress;
+    m.fromP = m.progress;
+    m.toP = m.progress;
+    m.t0 = performance.now();
+    m.dur = 1;
+    m.lastFix = 0;
+    m.lastRender = 0;
+    m.lastCenter = null;
+    m.lastAppliedZoom = 0;
+    m.speed = A.lastPos ? (A.lastPos.speed || 0) : 0;
+    var h0 = routeHeadingAt(m.progress);
+    m.heading = h0;
+    m.bearing = h0;
+    m.appliedBearing = null;
+    if (settings.headingUp) M.setBearing(-h0);
   }
 
   function doReroute() {
+    if (A.state !== 'nav') { A.rerouting = false; return; }
+    if (!GD.off) { A.rerouting = false; GD.rerouting = false; A.offRoute = false; return; }
     var from = A.lastPos;
     if (!from || !A.dest) { A.rerouting = false; GD.rerouting = false; return; }
-    R.build(from, A.dest, A.via).then(function (routes) {
+    var via = futureVia();
+    R.build(from, A.dest, via).then(function (routes) {
+      if (!routes || !routes[0]) throw new Error('no route');
+      A.via = via;
       A.routes = routes;
       A.active = 0;
       M.showRoutes(routes, 0);
       GD.start(routes[0], A.dest);
       GD.onArrive = onArrive;
       GD.onOffRoute = onOffRoute;
+      resetMotionToRoute();
+      A.offRoute = false;
+      U.store.set('tn.last', { dest: A.dest, via: A.via, ts: Date.now(), nav: true });
       V.say({ bank: ['rerouted'], text: 'Маршрут перестроен' });
-      setTimeout(function () { A.rerouting = false; }, 4000);
+      setTimeout(function () { A.rerouting = false; }, 1200);
     }).catch(function () {
       A.rerouting = false;
       GD.rerouting = false;
+      A.offRoute = true;
+      if (!A.rerouteRetry) {
+        A.rerouteRetry = setTimeout(function () {
+          A.rerouteRetry = null;
+          if (A.state === 'nav' && A.offRoute && GD.off) doReroute();
+        }, 5000);
+      }
     });
   }
 
   function renderNav(s, pos) {
     if (!s) return;
     if (s.arrived) return;
+
+    if (s.off != null) A.offRoute = s.off > 45;
 
     var info = s.next.info;
     el.bnArrow.innerHTML = iconSvg(info);
@@ -822,6 +885,13 @@
     var b = U.pointAt(GD.route.coords, GD.route.cum, Math.min(prog + 25, GD.route.total));
     return (a && b && U.dist(a, b) > 2) ? U.bearing(a, b) : 0;
   }
+
+  /* setView без «пользовательского» зума: не будим обработчики zoomstart/zoomend */
+  function mapView(center, zoom) {
+    A.motion.autoZoom = true;
+    try { M.map.setView(center, zoom, { animate: false }); }
+    finally { A.motion.autoZoom = false; }
+  }
   function startMotion() {
     var m = A.motion;
     if (m.active) return;
@@ -843,6 +913,8 @@
     m.targetZoom = m.zoom;
     m.lastTs = 0;
     m.lastRender = 0;
+    m.lastCenter = null;
+    m.lastAppliedZoom = 0;
     m.raf = requestAnimationFrame(motionTick);
   }
 
@@ -857,9 +929,40 @@
     var m = A.motion;
     if (!m.active) return;
     if (!GD.route) { m.active = false; return; }
+    if (A.zooming) { m.raf = requestAnimationFrame(motionTick); return; }
     if (!m.lastTs) m.lastTs = ts;
     var dt = Math.min(0.12, (ts - m.lastTs) / 1000);
     m.lastTs = ts;
+
+    /* вне маршрута (или пока строим новый) машина едет по реальному GPS, а не по старой линии */
+    if (A.offRoute || GD.off || A.rerouting) {
+      var opos = A.lastPos || (settings.demo ? demoFallbackPos() : null);
+      if (opos) {
+        var oh = (opos.heading != null && (opos.speed || 0) > 1) ? opos.heading : m.heading;
+        m.heading = smoothAngle(m.heading, oh, 0.2);
+        m.speed = opos.speed || 0;
+        m.targetZoom = M.zoomForSpeed(opos.speed);
+        if (settings.headingUp) {
+          m.bearing = m.heading;
+          if (m.appliedBearing == null || Math.abs(U.angleDiff(m.appliedBearing, m.heading)) > 0.5) {
+            m.appliedBearing = m.heading;
+            M.setBearing(-m.heading);
+          }
+          M.setCar(opos, 0, opos.acc);
+        } else {
+          M.setCar(opos, m.heading, opos.acc);
+        }
+        m.zoom += ((m.targetZoom || m.zoom) - m.zoom) * 0.12;
+        if (M.followMode &&
+            (!m.lastCenter || U.dist(opos, m.lastCenter) > 1.5 || Math.abs(m.zoom - m.lastAppliedZoom) > 0.03)) {
+          m.lastCenter = { lat: opos.lat, lon: opos.lon };
+          m.lastAppliedZoom = m.zoom;
+          mapView([opos.lat, opos.lon], m.zoom);
+        }
+      }
+      m.raf = requestAnimationFrame(motionTick);
+      return;
+    }
 
     /* линейная интерполяция между GPS-точками + лёгкая экстраполяция */
     var k = m.dur > 0 ? (ts - m.t0) / (m.dur * 1000) : 1;
@@ -895,7 +998,11 @@
         if (M.followMode) {
           var c = U.pointAt(route.coords, route.cum, Math.min(m.progress + 35, route.total)) || p;
           m.zoom += (m.targetZoom - m.zoom) * 0.15;
-          M.map.setView([c.lat, c.lon], m.zoom, { animate: false });
+          if (!m.lastCenter || U.dist(c, m.lastCenter) > 1.5 || Math.abs(m.zoom - m.lastAppliedZoom) > 0.03) {
+            m.lastCenter = c;
+            m.lastAppliedZoom = m.zoom;
+            mapView([c.lat, c.lon], m.zoom);
+          }
         }
       }
     }
@@ -1137,7 +1244,22 @@
       el.btnRecenter.classList.add('off');
     });
     M.map.on('zoomstart', function () {
-      if (A.state !== 'nav') return;
+      if (A.motion.autoZoom || A.state !== 'nav') return;
+      A.zooming = true;
+      A.motion.zoom = M.map.getZoom();
+      A.motion.targetZoom = A.motion.zoom;
+    });
+    M.map.on('zoomend', function () {
+      if (A.motion.autoZoom || A.state !== 'nav') return;
+      A.zooming = false;
+      A.motion.zoom = M.map.getZoom();
+      A.motion.targetZoom = A.motion.zoom;
+      A.motion.lastCenter = null;
+      A.motion.lastAppliedZoom = 0;
+      A.motion.fromP = A.motion.progress;
+      A.motion.toP = A.motion.progress;
+      A.motion.t0 = performance.now();
+      A.motion.dur = 1;
     });
 
     /* нельзя масштабировать страницу жестами */

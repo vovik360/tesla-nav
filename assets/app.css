@@ -33,6 +33,9 @@ button { cursor: pointer; border: none; background: none; }
 
 #map { position: absolute; inset: 0; background: #131a22; }
 .leaflet-container { background: #131a22; font: inherit; }
+.leaflet-map-pane, .leaflet-tile-pane {
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
 .leaflet-control-attribution { display: none; }
 
 /* ─────────── общие элементы ─────────── */
@@ -79,7 +82,6 @@ button { cursor: pointer; border: none; background: none; }
   padding: 14px 24px 14px 14px;
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 26px; box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
 }
 .bn-icon {
   width: 92px; height: 92px; flex: 0 0 auto; border-radius: 20px;
@@ -108,7 +110,7 @@ button { cursor: pointer; border: none; background: none; }
   width: 100%; height: 74px; display: flex; align-items: center; gap: 14px;
   padding: 0 26px; border-radius: 22px;
   background: var(--panel); border: 1px solid var(--line);
-  box-shadow: var(--shadow); backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
   font-size: 21px; font-weight: 550; color: var(--muted);
 }
 #btnSearch svg { opacity: .8; flex: 0 0 auto; }
@@ -121,7 +123,7 @@ button { cursor: pointer; border: none; background: none; }
 .fab {
   width: 62px; height: 62px; border-radius: 50%;
   background: var(--panel); border: 1px solid var(--line);
-  box-shadow: var(--shadow); backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
   display: flex; align-items: center; justify-content: center; color: var(--text);
   font-size: 20px; font-weight: 700;
 }
@@ -139,7 +141,7 @@ button { cursor: pointer; border: none; background: none; }
   display: flex; align-items: center; gap: 20px;
   padding: 14px 20px;
   background: var(--panel); border: 1px solid var(--line);
-  border-radius: 26px; box-shadow: var(--shadow); backdrop-filter: blur(14px);
+  border-radius: 26px; box-shadow: var(--shadow);
 }
 .speedo {
   width: 100px; height: 100px; flex: 0 0 auto; border-radius: 50%;
@@ -242,7 +244,7 @@ button { cursor: pointer; border: none; background: none; }
 /* ─────────── шторка поиска ─────────── */
 #sheet {
   align-items: stretch; justify-content: stretch; padding: 0;
-  background: var(--bg); backdrop-filter: none;
+  background: var(--bg);
   display: flex; flex-direction: column;
 }
 .sheet-head { display: flex; gap: 14px; padding: 20px 20px 12px; align-items: center; }
@@ -284,7 +286,6 @@ button { cursor: pointer; border: none; background: none; }
   bottom: 18px; width: min(760px, calc(100vw - 36px));
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 28px; padding: 22px; box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
 }
 .pv-head { display: flex; align-items: flex-start; justify-content: space-between; }
 .pv-time { font-size: 36px; font-weight: 800; line-height: 1.1; }
@@ -303,14 +304,12 @@ button { cursor: pointer; border: none; background: none; }
 .car-icon { background: none; border: none; }
 .car-inner {
   width: 64px; height: 64px; transform-origin: 50% 50%;
-  transition: transform .25s linear;
-  filter: drop-shadow(0 4px 10px rgba(0,0,0,.55));
+  will-change: transform;
 }
 .car-inner svg { width: 100%; height: 100%; display: block; }
 .pin-icon { background: none; border: none; }
 .pin-inner {
   width: 46px; height: 56px; transform: translate(-50%, -100%);
-  filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
 }
 
 #camChip {
@@ -351,7 +350,7 @@ button { cursor: pointer; border: none; background: none; }
 }
 
 /* ─────────── ночная тема ─────────── */
-body.night .leaflet-tile-pane { filter: brightness(.62) saturate(.8) contrast(1.05); }
+body.night .leaflet-tile-pane { opacity: .68; }
 body.night { --panel: rgba(10,14,19,.95); }
 
 /* ─────────── адаптив ─────────── */
