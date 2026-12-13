@@ -777,6 +777,7 @@
       A.active = 0;
       M.showRoutes(routes, 0);
       GD.start(routes[0], A.dest);
+      GD.graceUntil = Date.now() + 4000;
       GD.onArrive = onArrive;
       GD.onOffRoute = onOffRoute;
       resetMotionToRoute();

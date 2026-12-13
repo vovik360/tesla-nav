@@ -106,6 +106,7 @@
     offCount: 0,
     off: false,
     offSince: 0,
+    graceUntil: 0,
     nextIdx: -1,
     announced: {},
     lastSpeakAt: 0,
@@ -126,6 +127,7 @@
       this.offCount = 0;
       this.off = false;
       this.offSince = 0;
+      this.graceUntil = 0;
       this.rerouting = false;
       this.nextIdx = -1;
       this.announced = {};
@@ -155,6 +157,7 @@
       this.off = false;
       this.offCount = 0;
       this.offSince = 0;
+      this.graceUntil = 0;
     },
 
     update: function (pos) {
@@ -167,8 +170,14 @@
       var off = pr.off;
       var now = Date.now();
       var urgent = off > 150;
+      var badAcc = pos.acc && pos.acc > 80;
 
-      if (off > 45 || urgent) {
+      if (badAcc) {
+        /* при плохом фиксе не перестраиваем и не прыгаем прогрессом */
+        this.off = true;
+        this.offCount = 0;
+        this.offSince = 0;
+      } else if (off > 45 || urgent) {
         if (!this.offSince) this.offSince = now;
         this.offCount++;
         this.off = true;
@@ -185,7 +194,7 @@
       if (!this.off && pr.progress > this.progress - 40) this.progress = pr.progress;
       if (this.progress > route.total) this.progress = route.total;
 
-      if (!this.rerouting && this.onOffRoute &&
+      if (!badAcc && !this.rerouting && now >= this.graceUntil && this.onOffRoute &&
           (this.offCount >= 2 || urgent || (this.offSince && now - this.offSince > 2000))) {
         this.rerouting = true;
         this.onOffRoute();
