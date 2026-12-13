@@ -26,7 +26,7 @@
         zoomSnap: 0.25,
         zoomDelta: 0.5,
         fadeAnimation: false,
-        zoomAnimation: true,
+        zoomAnimation: false,
         inertia: true,
         rotate: true,
         bearing: 0,
@@ -214,10 +214,10 @@
 
     zoomForSpeed: function (speed) {
       var v = speed || 0;               // м/с
-      if (v < 4) return 17;
-      if (v < 12) return 16;
-      if (v < 22) return 15;
-      return 14;
+      if (v < 14) return 17;            // до ~50 км/ч — крупно
+      if (v < 22) return 16;            // до ~80 км/ч
+      if (v < 30) return 15;            // до ~108 км/ч
+      return 14.5;                      // трасса
     }
   };
 })();

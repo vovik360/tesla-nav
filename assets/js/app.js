@@ -29,12 +29,15 @@
       active: false, raf: 0, progress: 0, targetProgress: 0,
       speed: 0, heading: 0, zoom: 15, targetZoom: 16,
       lastTs: 0, lastRender: 0, autoZoom: false,
-      lastCenter: null, lastAppliedZoom: 0
+      lastCenter: null, lastAppliedZoom: 0,
+      freeLook: false, freeLookUntil: 0, returning: false,
+      returnFrom: null, returnFromZoom: 0, returnT0: 0
     },
     rerouting: false,
     offRoute: false,
     rerouteRetry: null,
     zooming: false,
+    zoomTimer: null,
     freeHeading: null,
     demoTimer: null,
     demoD: 0,
@@ -281,7 +284,36 @@
     });
   }
 
+  function quickIntent(q) {
+    var s = String(q || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+    if (/^(домой|дом|дома)$/.test(s)) {
+      if (A.places.home) { chooseDest(A.places.home); return true; }
+      toast('Дом не задан: Настройки → Дом');
+      return true;
+    }
+    if (/^(на работу|работа|работу|работе)$/.test(s)) {
+      if (A.places.work) { chooseDest(A.places.work); return true; }
+      toast('Работа не задана: Настройки → Работа');
+      return true;
+    }
+    if (/^(я здесь|мое местоположение|моё местоположение|тут|где я)$/.test(s)) {
+      if (A.lastPos) {
+        chooseDest({ lat: A.lastPos.lat, lon: A.lastPos.lon, title: 'Моё местоположение', sub: '' });
+        return true;
+      }
+      toast('GPS ещё не поймал координаты');
+      return true;
+    }
+    if (/^(центр карты|центр)$/.test(s)) {
+      var c = M.map.getCenter();
+      chooseDest({ lat: c.lat, lon: c.lng, title: 'Центр карты', sub: '' });
+      return true;
+    }
+    return false;
+  }
+
   function runSearch(q) {
+    if (quickIntent(q)) return;
     if (importYandexLink(q)) return;
     if (isYandexText(q)) {
       el.sheetHint.classList.add('hidden');
@@ -644,6 +676,7 @@
     A.offRoute = false;
     A.rerouting = false;
     A.zooming = false;
+    clearZoomTimer();
     if (A.rerouteRetry) { clearTimeout(A.rerouteRetry); A.rerouteRetry = null; }
     el.preview.classList.add('hidden');
     el.searchbar.classList.add('hidden');
@@ -689,6 +722,9 @@
     A.rerouting = false;
     A.offRoute = false;
     A.zooming = false;
+    clearZoomTimer();
+    A.motion.freeLook = false;
+    A.motion.returning = false;
     if (A.rerouteRetry) { clearTimeout(A.rerouteRetry); A.rerouteRetry = null; }
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
@@ -710,6 +746,9 @@
     A.state = 'idle';
     A.offRoute = false;
     A.zooming = false;
+    clearZoomTimer();
+    A.motion.freeLook = false;
+    A.motion.returning = false;
     if (A.rerouteRetry) { clearTimeout(A.rerouteRetry); A.rerouteRetry = null; }
     el.banner.classList.add('hidden');
     el.hud.classList.add('hidden');
@@ -756,6 +795,9 @@
     m.lastRender = 0;
     m.lastCenter = null;
     m.lastAppliedZoom = 0;
+    m.freeLook = false;
+    m.returning = false;
+    m.freeLookUntil = 0;
     m.speed = A.lastPos ? (A.lastPos.speed || 0) : 0;
     var h0 = routeHeadingAt(m.progress);
     m.heading = h0;
@@ -880,6 +922,10 @@
     return (from + U.angleDiff(from, to) * k + 360) % 360;
   }
 
+  function clearZoomTimer() {
+    if (A.zoomTimer) { clearTimeout(A.zoomTimer); A.zoomTimer = null; }
+  }
+
   function routeHeadingAt(prog) {
     if (!GD.route) return 0;
     var a = U.pointAt(GD.route.coords, GD.route.cum, prog);
@@ -892,6 +938,48 @@
     A.motion.autoZoom = true;
     try { M.map.setView(center, zoom, { animate: false }); }
     finally { A.motion.autoZoom = false; }
+  }
+
+  /* Ведение карты: обычный follow, свободный просмотр и плавный возврат */
+  function followView(center, targetZoom) {
+    var m = A.motion;
+    var now = Date.now();
+
+    if (m.freeLook) {
+      if (now < m.freeLookUntil) return;
+      m.freeLook = false;
+      m.returning = true;
+      m.returnFrom = M.map.getCenter();
+      m.returnFromZoom = M.map.getZoom();
+      m.returnT0 = now;
+      M.setFollow(true);
+      toast('Возвращаюсь к маршруту', 1800);
+    }
+
+    if (m.returning) {
+      var k = Math.min(1, (now - m.returnT0) / 1200);
+      var e = k * k * (3 - 2 * k);
+      var c0 = m.returnFrom;
+      var lat = c0.lat + (center.lat - c0.lat) * e;
+      var lng = c0.lng + (center.lon - c0.lng) * e;
+      var z = m.returnFromZoom + (targetZoom - m.returnFromZoom) * e;
+      m.zoom = z;
+      mapView([lat, lng], z);
+      if (k >= 1) {
+        m.returning = false;
+        m.lastCenter = { lat: center.lat, lon: center.lon };
+        m.lastAppliedZoom = z;
+      }
+      return;
+    }
+
+    if (!M.followMode) return;
+    m.zoom += (targetZoom - m.zoom) * 0.15;
+    if (!m.lastCenter || U.dist(center, m.lastCenter) > 1.5 || Math.abs(m.zoom - m.lastAppliedZoom) > 0.03) {
+      m.lastCenter = { lat: center.lat, lon: center.lon };
+      m.lastAppliedZoom = m.zoom;
+      mapView([center.lat, center.lon], m.zoom);
+    }
   }
   function startMotion() {
     var m = A.motion;
@@ -916,6 +1004,9 @@
     m.lastRender = 0;
     m.lastCenter = null;
     m.lastAppliedZoom = 0;
+    m.freeLook = false;
+    m.returning = false;
+    m.freeLookUntil = 0;
     m.raf = requestAnimationFrame(motionTick);
   }
 
@@ -953,13 +1044,7 @@
         } else {
           M.setCar(opos, m.heading, opos.acc);
         }
-        m.zoom += ((m.targetZoom || m.zoom) - m.zoom) * 0.12;
-        if (M.followMode &&
-            (!m.lastCenter || U.dist(opos, m.lastCenter) > 1.5 || Math.abs(m.zoom - m.lastAppliedZoom) > 0.03)) {
-          m.lastCenter = { lat: opos.lat, lon: opos.lon };
-          m.lastAppliedZoom = m.zoom;
-          mapView([opos.lat, opos.lon], m.zoom);
-        }
+        followView({ lat: opos.lat, lon: opos.lon }, m.targetZoom);
       }
       m.raf = requestAnimationFrame(motionTick);
       return;
@@ -996,15 +1081,8 @@
         } else {
           M.setCar(p, m.heading, A.lastPos && A.lastPos.acc);
         }
-        if (M.followMode) {
-          var c = U.pointAt(route.coords, route.cum, Math.min(m.progress + 35, route.total)) || p;
-          m.zoom += (m.targetZoom - m.zoom) * 0.15;
-          if (!m.lastCenter || U.dist(c, m.lastCenter) > 1.5 || Math.abs(m.zoom - m.lastAppliedZoom) > 0.03) {
-            m.lastCenter = c;
-            m.lastAppliedZoom = m.zoom;
-            mapView([c.lat, c.lon], m.zoom);
-          }
-        }
+        var c = U.pointAt(route.coords, route.cum, Math.min(m.progress + 35, route.total)) || p;
+        followView(c, m.targetZoom);
       }
     }
     m.raf = requestAnimationFrame(motionTick);
@@ -1094,8 +1172,8 @@
       el.searchClear.classList.toggle('hidden', !q);
       clearTimeout(t);
       if (!q) { showRecents(); return; }
-      if (q.length < 3) return;
-      t = setTimeout(function () { runSearch(q); }, 450);
+      if (q.length < 2) return;
+      t = setTimeout(function () { runSearch(q); }, 350);
     });
     el.searchInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
@@ -1103,6 +1181,7 @@
         var q = this.value.trim();
         if (q.length >= 2) {
           clearTimeout(t);
+          if (quickIntent(q)) return;
           if (importYandexLink(q)) return;
           runSearch(q);
         }
@@ -1116,10 +1195,23 @@
     });
 
     el.btnRecenter.addEventListener('click', function () {
+      var m = A.motion;
+      m.freeLook = false;
+      m.returning = false;
+      m.lastCenter = null;
+      m.lastAppliedZoom = 0;
+      A.zooming = false;
+      clearZoomTimer();
       M.setFollow(true);
       el.btnRecenter.classList.remove('off');
       var p = A.lastPos || (settings.demo ? demoFallbackPos() : null);
-      if (p) M.map.setView([p.lat, p.lon], A.state === 'nav' ? 16 : 16, { animate: true });
+      if (p) {
+        var z = A.state === 'nav' ? M.zoomForSpeed(p.speed || 0) : 16;
+        m.zoom = z;
+        m.targetZoom = z;
+        if (A.state === 'nav') mapView([p.lat, p.lon], z);
+        else M.map.setView([p.lat, p.lon], z, { animate: true });
+      }
     });
     el.btnNorth.addEventListener('click', function () {
       settings.headingUp = settings.headingUp === false;
@@ -1243,24 +1335,48 @@
     M.map.on('dragstart', function () {
       M.setFollow(false);
       el.btnRecenter.classList.add('off');
+      if (A.state === 'nav') {
+        var m = A.motion;
+        if (!m.freeLook) toast('Свободный просмотр: 15 с, потом вернусь', 2600);
+        m.freeLook = true;
+        m.freeLookUntil = Date.now() + 15000;
+        m.returning = false;
+      }
     });
     M.map.on('zoomstart', function () {
       if (A.motion.autoZoom || A.state !== 'nav') return;
+      var m = A.motion;
       A.zooming = true;
-      A.motion.zoom = M.map.getZoom();
-      A.motion.targetZoom = A.motion.zoom;
+      m.zoom = M.map.getZoom();
+      m.targetZoom = m.zoom;
+      m.returning = false;
+      if (!m.freeLook) {
+        m.freeLook = true;
+        m.freeLookUntil = Date.now() + 15000;
+        M.setFollow(false);
+        toast('Свободный просмотр: 15 с, потом вернусь', 2600);
+      } else {
+        m.freeLookUntil = Date.now() + 15000;
+      }
+      if (settings.pitch3d) M.setPitch(0);
+      clearTimeout(A.zoomTimer);
+      A.zoomTimer = setTimeout(function () {
+        A.zooming = false;
+        if (settings.pitch3d) M.setPitch(38);
+      }, 3000);
     });
     M.map.on('zoomend', function () {
       if (A.motion.autoZoom || A.state !== 'nav') return;
+      clearTimeout(A.zoomTimer);
+      A.zoomTimer = null;
       A.zooming = false;
       A.motion.zoom = M.map.getZoom();
       A.motion.targetZoom = A.motion.zoom;
-      A.motion.lastCenter = null;
-      A.motion.lastAppliedZoom = 0;
       A.motion.fromP = A.motion.progress;
       A.motion.toP = A.motion.progress;
       A.motion.t0 = performance.now();
       A.motion.dur = 1;
+      if (settings.pitch3d) M.setPitch(38);
     });
 
     /* нельзя масштабировать страницу жестами */

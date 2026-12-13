@@ -31,11 +31,12 @@ button, input, select { font-family: inherit; color: inherit; }
 button { cursor: pointer; border: none; background: none; }
 .hidden { display: none !important; }
 
-#map { position: absolute; inset: 0; background: #131a22; }
+#map { position: absolute; inset: 0; background: #131a22; transform: translateZ(0); }
 .leaflet-container { background: #131a22; font: inherit; }
 .leaflet-map-pane, .leaflet-tile-pane {
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
+.leaflet-map-pane { will-change: transform; }
 .leaflet-control-attribution { display: none; }
 
 /* ─────────── общие элементы ─────────── */
